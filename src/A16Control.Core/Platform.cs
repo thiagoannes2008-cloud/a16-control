@@ -176,7 +176,15 @@ public static class StartupTask
 {
     const string TaskName = "A16 Control";
 
-    public static bool IsEnabled() => Proc.Run(Proc.System32("schtasks.exe"), $"/Query /TN \"{TaskName}\"", 8000, out _) == 0;
+    /// <summary>true solo si la tarea existe y arranca este mismo .exe (la v1 usaba el mismo nombre de tarea).</summary>
+    public static bool IsEnabled(string? exePath = null)
+    {
+        exePath ??= Environment.ProcessPath ?? "";
+        if (Proc.Run(Proc.System32("schtasks.exe"), $"/Query /TN \"{TaskName}\" /XML", 8000, out string xml) != 0) return false;
+        var m = System.Text.RegularExpressions.Regex.Match(xml, "<Command>(.*?)</Command>");
+        string cmd = m.Success ? System.Net.WebUtility.HtmlDecode(m.Groups[1].Value).Trim('"') : "";
+        return string.Equals(Path.GetFullPath(cmd), Path.GetFullPath(exePath), StringComparison.OrdinalIgnoreCase);
+    }
 
     public static bool Set(bool on, string exePath, out string? error)
     {
