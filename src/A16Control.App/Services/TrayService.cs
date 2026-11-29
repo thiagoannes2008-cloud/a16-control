@@ -13,7 +13,7 @@ public sealed class TrayService : IDisposable
     readonly ContextMenuStrip menu = new();
     readonly MainViewModel vm;
     readonly ToolStripMenuItem miGpu;
-    readonly ToolStripMenuItem[] miModes = new ToolStripMenuItem[4];
+    readonly ToolStripMenuItem[] miModes = new ToolStripMenuItem[5];
 
     public event Action? LeftClick;
     public event Action? OpenRequested;
@@ -27,7 +27,7 @@ public sealed class TrayService : IDisposable
         miGpu = new ToolStripMenuItem("Apagar gráfica NVIDIA", null, (_, _) => vm.GpuOn = !vm.GpuOn);
         menu.Items.Add(miGpu);
         menu.Items.Add(new ToolStripSeparator());
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 5; i++)
         {
             var m = (Perf)i;
             miModes[i] = new ToolStripMenuItem(MainViewModel.ModeNames[i], null, (_, _) => vm.Controller.SetMode(vm.OnAC, m));
@@ -53,7 +53,7 @@ public sealed class TrayService : IDisposable
     {
         miGpu.Text = vm.GpuOn ? "Apagar gráfica NVIDIA" : "Encender gráfica NVIDIA";
         miGpu.Enabled = vm.GpuSwitchEnabled;
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 5; i++)
         {
             miModes[i].Checked = vm.ActiveMode == (Perf)i;
             miModes[i].Enabled = vm.WmiOk && (vm.OnAC || i < 2);

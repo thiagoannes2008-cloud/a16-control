@@ -69,7 +69,7 @@ public static class TrayIcons
             path.CloseFigure();
             using (var b = new SolidBrush(gpuOn ? System.Drawing.Color.FromArgb(118, 185, 0) : System.Drawing.Color.FromArgb(112, 122, 140)))
                 g.FillPath(b, path);
-            string letter = "SEGT".Substring((int)mode, 1);
+            string letter = "SEGTP".Substring((int)mode, 1);
             using var f = new Font("Segoe UI", size * 0.6f, System.Drawing.FontStyle.Bold, GraphicsUnit.Pixel);
             using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
             g.DrawString(letter, f, Brushes.White, new RectangleF(0, size * 0.03f, size, size), sf);

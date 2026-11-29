@@ -18,9 +18,9 @@ public sealed partial class MainViewModel : ObservableObject
     readonly DispatcherTimer kbDebounce;
     bool syncing;
 
-    public static string[] ModeNames { get; } = ["Silencioso", "Equilibrado", "Gaming", "Turbo"];
+    public static string[] ModeNames { get; } = ["Silencioso", "Equilibrado", "Gaming", "Turbo", "Personalizado"];
 
-    static readonly SymbolRegular[] ModeIcons = [SymbolRegular.LeafOne24, SymbolRegular.CircleHalfFill24, SymbolRegular.Games24, SymbolRegular.Rocket24];
+    static readonly SymbolRegular[] ModeIcons = [SymbolRegular.LeafOne24, SymbolRegular.CircleHalfFill24, SymbolRegular.Games24, SymbolRegular.Rocket24, SymbolRegular.Toolbox24];
 
     static readonly string[] ModeDescriptions =
     [
@@ -28,6 +28,7 @@ public sealed partial class MainViewModel : ObservableObject
         "El punto medio para el día a día.",
         "Ventiladores automáticos más agresivos y más vatios para jugar.",
         "Todo al máximo: ventiladores fijos al 90 %.",
+        "Tus vatios y tu curva de ventiladores (abajo).",
     ];
 
     public MainViewModel(AppController controller)
@@ -35,7 +36,7 @@ public sealed partial class MainViewModel : ObservableObject
         Controller = controller;
         var s = controller.Settings;
 
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 5; i++)
         {
             var m = (Perf)i;
             ModesAC.Add(new ModeOption(m, ModeNames[i], p => Controller.SetMode(true, p)) { Icon = ModeIcons[i], Subtitle = ModeDescriptions[i] });
@@ -61,7 +62,7 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var hex in new[] { "#FFFFFF", "#FF1E3C", "#FF7A00", "#FFD200", "#76B900", "#00D27A", "#00C8FF", "#2E7DFF", "#7A3CFF", "#C83CFF", "#FF3CA0", "#FFB4C8" })
             Swatches.Add(new SwatchItem(hex, h => KbColor = h));
 
-        foreach (var m in new[] { Perf.Silencioso, Perf.Equilibrado, Perf.Gaming, Perf.Turbo })
+        foreach (var m in new[] { Perf.Silencioso, Perf.Equilibrado, Perf.Gaming, Perf.Turbo, Perf.Personalizado })
             ModeColors.Add(new ModeColorItem(m, ModeNames[(int)m], s.Keyboard.ModeColors.GetValueOrDefault(m, "#FFFFFF"), (mode, hex) =>
             {
                 Controller.Settings.Keyboard.ModeColors[mode] = hex;
@@ -255,6 +256,7 @@ public sealed partial class MainViewModel : ObservableObject
         syncing = false;
         RefreshSelections();
         RefreshPresets();
+        RefreshProfiles();
     }
 
     void RefreshSelections()
@@ -268,13 +270,14 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var o in Swatches) o.IsSelected = string.Equals(o.Hex, KbColor, StringComparison.OrdinalIgnoreCase);
         foreach (var o in RefreshOptions) o.IsSelected = o.Value == (Controller.Display?.Current ?? demoRefresh);
 
+        var custom = CurrentCustom;
         foreach (var o in ModesAC.Concat(ModesDC))
         {
             bool ac = ModesAC.Contains(o);
-            var w = PerformanceService.Watts(o.Value, ac, GpuOn);
-            o.Detail = isA16Gen3 ? $"CPU {w.Slow} W · pico {w.Fast} W" : "";
+            var w = PerformanceService.Watts(o.Value, ac, GpuOn, custom);
+            o.Detail = isA16Gen3 ? (o.Value == Perf.Personalizado ? $"«{custom.Name}» · CPU {w.Slow} W" : $"CPU {w.Slow} W · pico {w.Fast} W") : "";
         }
-        var cur = PerformanceService.Watts(ActiveMode, OnAC, GpuOn);
+        var cur = PerformanceService.Watts(ActiveMode, OnAC, GpuOn, custom);
         CpuWattsText = isA16Gen3
             ? $"La CPU ahora puede usar hasta {cur.Fast} W en ráfagas, {cur.Slow} W sostenidos y {cur.Sustained} W de media."
             : "Perfil de CPU no aplicado: este modelo no está verificado.";
@@ -336,9 +339,11 @@ public sealed partial class MainViewModel : ObservableObject
                 if (Controller.Toggles.TryGetValue(t.Key, out var v) && v is { } on)
                     BiosToggles.Add(new BiosToggleItem(t, on, (key, val) => Controller.SetToggleAsync(key, val)));
 
+        UpdateProfileState(st);
         RefreshSelections();
         OnPropertyChanged(nameof(KbPreviewBrush));
         OnPropertyChanged(nameof(KbPreviewOpacity));
+        OnPropertyChanged(nameof(IsSelectedActive));
     }
 
     void UpdateDisplay()
@@ -370,6 +375,7 @@ public sealed partial class MainViewModel : ObservableObject
         TimeLeftText = !s.OnAC && s.BatterySecondsLeft > 0 ? $"Quedan {TimeSpan.FromSeconds(s.BatterySecondsLeft):h\\:mm} h" : "";
         PowerText = (s.OnAC ? "Enchufado" : "Con batería") + (s.BatteryPercent >= 0 ? $" · {s.BatteryPercent} %" : "");
         if (s.CpuTemp is { } t) Push(CpuHistory, t);
+        CpuTempNow = s.CpuTemp ?? double.NaN;
         Push(WattsHistory, Math.Abs(s.Watts));
         if (KbSource is KbSource.TemperaturaCpu or KbSource.Bateria) OnPropertyChanged(nameof(KbPreviewBrush));
     }
@@ -679,6 +685,7 @@ public sealed partial class MainViewModel : ObservableObject
             Ready = true, WmiOk = true, OnAC = !onBattery, GpuOn = !onBattery, Mux = 0, KeyboardOk = true, KeyboardFirmware = "0CDB",
             ActiveMode = onBattery ? Perf.Silencioso : Perf.Equilibrado,
             Model = new ModelInfo("GIGABYTE GAMING A16 3WH", "GA63WH", "FB07"),
+            GpuPower = onBattery ? null : new GpuPowerInfo(50, 5, 85, 57.4, 12),
         });
         var rnd = new Random(4);
         for (int i = 0; i < 150; i++)

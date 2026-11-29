@@ -6,6 +6,8 @@ sealed class FakeWmi : IGbWmi
 {
     public readonly List<(string Method, long Value)> Sets = [];
     public readonly Dictionary<string, int> Values = new();
+    public readonly List<(int Index, int Temp, int Value)> FanWrites = [];
+    public Dictionary<int, (int Temp, int Value)>? FanTable;   // null = la BIOS no deja leer la curva
     public bool Available() => true;
     public int? Get(string method, bool quiet = true) => Values.TryGetValue(method, out var v) ? v : null;
     public bool Set(string method, long value)
@@ -13,6 +15,19 @@ sealed class FakeWmi : IGbWmi
         Sets.Add((method, value));
         return true;
     }
+    public bool Invoke(string method, IReadOnlyDictionary<string, long> args)
+    {
+        if (method == "SetFanIndexValue")
+        {
+            var w = ((int)args["Index"], (int)args["Temperture"], (int)args["Value"]);
+            FanWrites.Add(w);
+            if (FanTable != null) FanTable[w.Item1] = (w.Item2, w.Item3);
+        }
+        return true;
+    }
+    public IReadOnlyDictionary<string, int>? Query(string method, string argName, long argValue) =>
+        FanTable != null && method == "GetFanIndexValue" && FanTable.TryGetValue((int)argValue, out var p)
+            ? new Dictionary<string, int> { ["Temperture"] = p.Temp, ["Value"] = p.Value } : null;
 }
 
 sealed class FakeSys : ISystemOps
@@ -42,6 +57,8 @@ sealed class GpuBiosWmi(FakeSys sys) : IGbWmi
     public readonly List<(string, long)> Sets = [];
     public int Mux;
     public bool Available() => true;
+    public bool Invoke(string method, IReadOnlyDictionary<string, long> args) => true;
+    public IReadOnlyDictionary<string, int>? Query(string method, string argName, long argValue) => null;
     public int? Get(string method, bool quiet = true) => method == "GetPEG2orSG2" ? Mux : null;
     public bool Set(string method, long value)
     {
@@ -341,6 +358,94 @@ public class KeyboardTests
         Assert.Equal(KeyboardService.ParseColor("#FF1E1E"), KeyboardService.CpuTempColor(95));
         var mid = KeyboardService.CpuTempColor(67);
         Assert.True(mid.r > 0 && mid.g > 150);
+    }
+}
+
+public class CustomProfileTests
+{
+    [Fact]
+    public void VatiosFueraDeMargen_SeRecortan()
+    {
+        var p = SafeLimits.Sanitize(new CustomProfile { CpuFast = 150, CpuSlow = 120, CpuSustained = 60 }, gpuOn: false);
+        Assert.Equal((80, 80, 25), (p.CpuFast, p.CpuSlow, p.CpuSustained));
+        var q = SafeLimits.Sanitize(new CustomProfile { CpuFast = 5, CpuSlow = 1, CpuSustained = 0 }, gpuOn: false);
+        Assert.Equal((30, 30, 15), (q.CpuFast, q.CpuSlow, q.CpuSustained));
+    }
+
+    [Fact]
+    public void ConLaRtxEncendida_SostenidoMaximo65()
+    {
+        var p = SafeLimits.Sanitize(new CustomProfile { CpuFast = 80, CpuSlow = 80 }, gpuOn: true);
+        Assert.Equal(65, p.CpuSlow);
+    }
+
+    [Fact]
+    public void OrdenDeVatios_SostenidoNoSuperaAlPico()
+    {
+        var p = SafeLimits.Sanitize(new CustomProfile { CpuFast = 40, CpuSlow = 70, CpuSustained = 25 }, gpuOn: false);
+        Assert.Equal(40, p.CpuSlow);
+        Assert.True(p.CpuSustained <= p.CpuSlow);
+    }
+
+    [Fact]
+    public void Curva_NoBajaDel25NiSeQuedaSinRefrigerarEnCaliente()
+    {
+        var c = FanCurve.Sanitize([new(60, 5), new(50, 10), new(70, 20), new(75, 20), new(76, 20), new(77, 20), new(78, 20), new(79, 20)]);
+        Assert.All(c, p => Assert.InRange(p.Duty, SafeLimits.FanDutyMin, 100));
+        Assert.True(c[0].Temp <= SafeLimits.FirstPointMaxTemp);
+        for (int i = 1; i < c.Count; i++)
+        {
+            Assert.True(c[i].Temp > c[i - 1].Temp);
+            Assert.True(c[i].Duty >= c[i - 1].Duty);
+        }
+        Assert.True(c[^1].Temp >= 85 && c[^1].Duty >= 80);
+    }
+
+    [Fact]
+    public void Curva_SeEnviaComoGcc_15PuntosEscala229()
+    {
+        var pts = FanCurve.ToBiosPoints(FanCurve.Factory());
+        Assert.Equal(15, pts.Count);
+        Assert.Equal((40, 57), pts[0]);      // 25 % → 57
+        Assert.Equal((89, 229), pts[14]);    // 100 % → 229, el último repetido
+    }
+
+    [Fact]
+    public void Personalizado_EscribeCurvaYVatios()
+    {
+        var w = new FakeWmi();
+        var prof = new CustomProfile { CpuFast = 70, CpuSlow = 60, CpuSustained = 22, Fans = FanControlMode.Curva };
+        PerformanceService.Apply(w, Perf.Personalizado, ac: true, gpuOn: false, applyCpuLimits: true, prof, _ => { });
+        Assert.Contains(("SetStepFanStatus", 1L), w.Sets);
+        Assert.Contains(("SetFanModeNotify", 5L), w.Sets);
+        Assert.Equal(15, w.FanWrites.Count);
+        Assert.Contains(("SetApuParameter1", 70000L), w.Sets);
+        Assert.Contains(("SetApuParameter2", 60000L), w.Sets);
+        Assert.Contains(("SetApuParameter3", 22000L), w.Sets);
+    }
+
+    [Fact]
+    public void Personalizado_NoReescribeSiLaBiosYaTieneLaCurva()
+    {
+        var w = new FakeWmi { FanTable = new() };
+        var prof = new CustomProfile { Fans = FanControlMode.Curva };
+        PerformanceService.Apply(w, Perf.Personalizado, true, false, true, prof, _ => { });
+        PerformanceService.Apply(w, Perf.Personalizado, true, false, true, prof, _ => { });
+        Assert.Equal(15, w.FanWrites.Count);   // solo la primera vez
+    }
+
+    [Fact]
+    public void Personalizado_ConBateria_PasaAEquilibrado()
+    {
+        Assert.Equal(Perf.Equilibrado, PerformanceService.Effective(Perf.Personalizado, ac: false));
+    }
+
+    [Fact]
+    public void GpuRango_DelDriverPeroNuncaMenosDe30()
+    {
+        Assert.Equal((30, 85), SafeLimits.GpuRange(new GpuPowerInfo(50, 5, 85, 57.4, 3)));
+        var p = SafeLimits.Sanitize(new CustomProfile { GpuLimit = 200 }, false, new GpuPowerInfo(50, 5, 85, 57.4, 3));
+        Assert.Equal(85, p.GpuLimit);
     }
 }
 

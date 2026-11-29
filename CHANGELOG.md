@@ -1,5 +1,18 @@
 # Cambios
 
+## 2.1.0
+
+- **Perfiles personalizados**: quinto modo, Personalizado, con tantos perfiles como quieras.
+  - Vatios de la CPU (pico, sostenido y media a largo plazo).
+  - Potencia de la gráfica (base o máxima) y límite de vatios de la RTX si el driver lo permite.
+  - Ventiladores: automáticos, rápidos, al máximo o **curva propia**.
+- **Editor de curva de ventiladores**: 8 puntos que se arrastran con el ratón o se mueven con las flechas, con la temperatura actual de la CPU marcada. Se puede volver a la curva de fábrica o leer la que tiene la BIOS.
+- **Márgenes de seguridad** que no se pueden saltar:
+  - CPU entre los vatios mínimo y máximo que usa GCC en este modelo.
+  - Ventiladores al 25 % como mínimo y al 80 % a partir de 85 °C.
+  - Gráfica dentro del rango del driver de NVIDIA, nunca por debajo de 30 W.
+- El panel de la bandeja muestra los modos como iconos.
+
 ## 2.0.1
 
 - La rueda del ratón vuelve a hacer scroll en todas las páginas (había dos `ScrollViewer` anidados y el de dentro se quedaba la rueda).

@@ -65,7 +65,7 @@
                 <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="24" HorizontalAlignment="Left" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                 <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,2" />
                 <TextBlock Text="{Binding Subtitle}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                <TextBlock Text="{Binding Detail}" FontSize="11.5" Margin="0,6,0,0" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                <TextBlock Text="{Binding Detail}" FontSize="11.5" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
             </StackPanel>
         </Button>
     </DataTemplate>
@@ -78,6 +78,14 @@
                 <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="20" HorizontalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                 <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0" />
             </StackPanel>
+        </Button>
+    </DataTemplate>
+
+    <!-- Solo icono (panel de la bandeja, donde no caben cinco nombres) -->
+    <DataTemplate x:Key="ModeIconPill">
+        <Button Style="{StaticResource SelectButton}" Command="{Binding SelectCommand}" Margin="0,0,6,6" Padding="6,10"
+                AutomationProperties.Name="{Binding Title}" ToolTip="{Binding Title}">
+            <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="22" HorizontalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
         </Button>
     </DataTemplate>
 

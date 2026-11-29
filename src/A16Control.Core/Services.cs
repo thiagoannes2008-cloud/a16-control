@@ -16,8 +16,8 @@ public static class PerformanceService
         ["turbo"] = [80000, 80000, 25000, 80000, 65000, 25000],
     };
 
-    /// <summary>GCC no permite Gaming ni Turbo con batería.</summary>
-    public static Perf Effective(Perf m, bool ac) => !ac && m is Perf.Gaming or Perf.Turbo ? Perf.Equilibrado : m;
+    /// <summary>GCC no permite Gaming ni Turbo con batería; el perfil personalizado tampoco.</summary>
+    public static Perf Effective(Perf m, bool ac) => !ac && m is Perf.Gaming or Perf.Turbo or Perf.Personalizado ? Perf.Equilibrado : m;
 
     public static string PptKey(Perf m, bool ac) => m switch
     {
@@ -28,19 +28,21 @@ public static class PerformanceService
     };
 
     /// <summary>Vatios de la APU para mostrar en la interfaz (fPPT, sPPT, SPL en W).</summary>
-    public static (int Fast, int Slow, int Sustained) Watts(Perf mode, bool ac, bool gpuOn)
+    public static (int Fast, int Slow, int Sustained) Watts(Perf mode, bool ac, bool gpuOn, CustomProfile? custom = null)
     {
-        var v = Ppt[PptKey(Effective(mode, ac), ac)];
+        var m = Effective(mode, ac);
+        if (m == Perf.Personalizado && custom != null)
+        {
+            var c = SafeLimits.Sanitize(custom.Clone(), gpuOn);
+            return (c.CpuFast, c.CpuSlow, c.CpuSustained);
+        }
+        var v = Ppt[PptKey(m, ac)];
         int o = gpuOn ? 3 : 0;
         return (v[o] / 1000, v[o + 1] / 1000, v[o + 2] / 1000);
     }
 
-    public static void Apply(IGbWmi wmi, Perf mode, bool ac, bool gpuOn, bool applyCpuLimits)
+    static void FanSequence(IGbWmi wmi, Perf m)
     {
-        Perf m = Effective(mode, ac);
-        Log.W($"Modo {m} ({(ac ? "enchufado" : "batería")}, dGPU {(gpuOn ? "on" : "off")})");
-
-        // Ventiladores. SetTppStatus se omite: GCC solo lo manda a modelos con bThermalTpp (no es el caso del A16).
         switch (m)
         {
             case Perf.Silencioso:
@@ -62,14 +64,50 @@ public static class PerformanceService
                 wmi.Set("SetFanModeNotify", 3);
                 break;
         }
+    }
+
+    /// <summary>
+    /// Aplica un modo. Para Personalizado usa el perfil (ya corregido por SafeLimits) y, si tiene curva, la escribe
+    /// (tarda unos 14 s la primera vez: GCC espera 900 ms entre puntos).
+    /// </summary>
+    public static void Apply(IGbWmi wmi, Perf mode, bool ac, bool gpuOn, bool applyCpuLimits, CustomProfile? custom = null,
+        Action<int>? sleep = null, bool writeCurve = true)
+    {
+        Perf m = Effective(mode, ac);
+        Log.W($"Modo {m} ({(ac ? "enchufado" : "batería")}, dGPU {(gpuOn ? "on" : "off")})");
+        CustomProfile? c = m == Perf.Personalizado ? SafeLimits.Sanitize((custom ?? new CustomProfile()).Clone(), gpuOn) : null;
+
+        // Ventiladores. SetTppStatus se omite: GCC solo lo manda a modelos con bThermalTpp (no es el caso del A16).
+        if (c == null) FanSequence(wmi, m);
+        else
+        {
+            switch (c.Fans)
+            {
+                case FanControlMode.Automatico: FanSequence(wmi, Perf.Equilibrado); break;
+                case FanControlMode.Rapido: FanSequence(wmi, Perf.Gaming); break;
+                case FanControlMode.Maximo: FanSequence(wmi, Perf.Turbo); break;
+                default:
+                    // Curva personalizada (GCC FanControl.SetFanDeep + puntos)
+                    wmi.Set("SetFixedFanStatus", 0); wmi.Set("SetStepFanStatus", 1); wmi.Set("SetAutoFanStatus", 0);
+                    wmi.Set("SetNvThermalTarget", 0); wmi.Set("SetFanModeNotify", 5);
+                    if (writeCurve) FanCurve.Write(wmi, c.Curve, sleep ?? Thread.Sleep);
+                    break;
+            }
+        }
 
         if (applyCpuLimits)
         {
-            var v = Ppt[PptKey(m, ac)];
-            int o = gpuOn ? 3 : 0;
-            wmi.Set("SetApuParameter1", v[o]);       // fPPT
-            wmi.Set("SetApuParameter2", v[o + 1]);   // sPPT
-            wmi.Set("SetApuParameter3", v[o + 2]);   // SPL
+            int fast, slow, spl;
+            if (c != null) (fast, slow, spl) = (c.CpuFast * 1000, c.CpuSlow * 1000, c.CpuSustained * 1000);
+            else
+            {
+                var v = Ppt[PptKey(m, ac)];
+                int o = gpuOn ? 3 : 0;
+                (fast, slow, spl) = (v[o], v[o + 1], v[o + 2]);
+            }
+            wmi.Set("SetApuParameter1", fast);   // fPPT
+            wmi.Set("SetApuParameter2", slow);   // sPPT
+            wmi.Set("SetApuParameter3", spl);    // SPL
         }
 
         // Potencia de la dGPU: solo si la BIOS expone el ajuste (GetNvPowerConfig devuelve 0/1).
@@ -78,7 +116,7 @@ public static class PerformanceService
             int? cur = wmi.Get("GetNvPowerConfig");
             if (cur is 0 or 1)
             {
-                int want = ac && m != Perf.Silencioso ? 1 : 0;
+                int want = c != null ? (c.GpuBoost ? 1 : 0) : ac && m != Perf.Silencioso ? 1 : 0;
                 if (cur != want) wmi.Set("SetNvPowerConfig", want);
             }
         }

@@ -9,7 +9,15 @@ using Wpf.Ui.Controls;
 namespace A16Control.App.Views;
 
 public partial class HomePage : Page { public HomePage() { InitializeComponent(); DataContext = App.VM; } }
-public partial class PerformancePage : Page { public PerformancePage() { InitializeComponent(); DataContext = App.VM; } }
+public partial class PerformancePage : Page
+{
+    public PerformancePage()
+    {
+        InitializeComponent();
+        DataContext = App.VM;
+        CurveEditor.Changed += (_, _) => App.VM.CurveEdited();
+    }
+}
 public partial class GpuPage : Page
 {
     public GpuPage()

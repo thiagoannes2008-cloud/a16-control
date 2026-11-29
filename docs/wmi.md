@@ -31,6 +31,34 @@ Secuencias de `FanControl.SetFanQuiet / SetFanNormal / SetFanGaming / SetFanMax`
 
 GCC también envía `SetTppStatus`, pero solo a modelos con `bThermalTpp`, que no es el caso del A16. Con batería GCC no permite Gaming ni Turbo.
 
+## Curva de ventiladores personalizada
+
+Es el modo "Deep" de GCC (`FanControl.SetFanDeep` y `FanControlNb.worker_DoWork_WriteWmi`):
+
+1. `SetFixedFanStatus 0`, `SetStepFanStatus 1`, `SetAutoFanStatus 0`, `SetNvThermalTarget 0`, `SetFanModeNotify 5`.
+2. 15 llamadas `SetFanIndexValue(Index = 0..14, Temperture = °C, Value = % × 229 / 100)`, con 900 ms entre cada una.
+   Los puntos que sobran repiten el último. Se leen con `GetFanIndexValue(Index)`, que devuelve `Temperture` y `Value`.
+
+| Regla | Valor |
+|---|---|
+| Curva de fábrica (`defaultClicked`) | 40°/25 %, 53/35, 59/45, 65/55, 71/65, 77/75, 89/99 |
+| Reglas del editor de GCC (`checkPointsRule`) | nunca menos del 25 %; primer punto ≤ 40 °C; temperaturas ≤ 100 °C; temperatura y % crecientes |
+| Regla añadida por A16 Control | a partir de 85 °C, al menos el 80 % |
+
+## Márgenes de los perfiles personalizados
+
+Los vatios de la CPU van de lo mínimo a lo máximo que usa GCC en este modelo (tabla de abajo).
+
+| Parámetro | Rango | Condición |
+|---|---|---|
+| fPPT | 30–80 W | |
+| sPPT | 30–80 W | como mucho el fPPT; 65 W con la dGPU encendida |
+| SPL | 15–25 W | como mucho el sPPT |
+
+Para la gráfica:
+- `SetNvPowerConfig(0/1)`: potencia base o máxima.
+- Opcionalmente, `nvidia-smi -pl` dentro del rango que da el driver, nunca por debajo de 30 W. En el A16 3WH el driver indica 50 W por defecto, 85 W de máximo y 5 W de mínimo. Muchos portátiles no permiten cambiar este límite; la app lo detecta.
+
 ## Vatios de la CPU (APU AMD)
 
 Se escriben con `SetApuParameter1/2/3`, que son fPPT, sPPT y SPL en mW. El perfil es el recurso `CPUOC.Resource.GA63VH.xml`;

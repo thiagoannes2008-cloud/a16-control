@@ -16,6 +16,7 @@ rápida de Windows 11 que vive en la bandeja del sistema.
 |---|---|
 | **Gráfica NVIDIA** | Apagado real de la RTX con un clic: desaparece de Windows y deja de gastar. **Automática**: se apaga al desenchufar y se enciende al enchufar. Si un programa la está usando, nunca lo cierra sin preguntar. Cambio de MUX (híbrido / solo dGPU). |
 | **Rendimiento** | Silencioso, Equilibrado, Gaming y Turbo, con un modo para enchufado y otro para batería. Cada modo ajusta los ventiladores, los vatios de la CPU (los de fábrica de GCC) y el modo de energía de Windows. |
+| **Perfiles personalizados** | Vatios de la CPU, potencia de la gráfica y **curva de ventiladores** editable con el ratón. Hay márgenes de seguridad que no se pueden saltar: CPU de 30 a 80 W, ventiladores al 25 % como mínimo y al 80 % a partir de 85 °C. Ver [docs/wmi.md](docs/wmi.md). |
 | **Teclado** | 13 efectos de hardware (estático, respiración, ola, neón, arcoíris, onda, lluvia…), cualquier color RGB, brillo, velocidad, dirección y perfiles guardados. Además, el color puede ir **según el modo**, **la temperatura de la CPU** o **la batería**. Puede apagarse al desenchufar. |
 | **Batería** | Límite de carga (60–100 %), salud, capacidad y ciclos. |
 | **Pantalla** | 165 Hz enchufado y 60 Hz con batería, automático. |

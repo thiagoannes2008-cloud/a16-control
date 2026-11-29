@@ -124,6 +124,200 @@ public sealed class SparkChart : FrameworkElement
     }
 }
 
+/// <summary>
+/// Editor de la curva de ventiladores: se arrastran los puntos y no se pueden sacar de los márgenes seguros
+/// (mínimo 25 %, temperaturas y % siempre crecientes, a partir de 85 °C al menos 80 %).
+/// </summary>
+public sealed class FanCurveEditor : FrameworkElement
+{
+    public static readonly DependencyProperty PointsProperty = DependencyProperty.Register(nameof(Points), typeof(IList<A16Control.Core.FanPoint>), typeof(FanCurveEditor),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty AccentProperty = DependencyProperty.Register(nameof(Accent), typeof(Brush), typeof(FanCurveEditor),
+        new FrameworkPropertyMetadata(Brushes.DeepSkyBlue, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty CurrentTempProperty = DependencyProperty.Register(nameof(CurrentTemp), typeof(double), typeof(FanCurveEditor),
+        new FrameworkPropertyMetadata(double.NaN, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public IList<A16Control.Core.FanPoint>? Points { get => (IList<A16Control.Core.FanPoint>?)GetValue(PointsProperty); set => SetValue(PointsProperty, value); }
+    public Brush Accent { get => (Brush)GetValue(AccentProperty); set => SetValue(AccentProperty, value); }
+    public double CurrentTemp { get => (double)GetValue(CurrentTempProperty); set => SetValue(CurrentTempProperty, value); }
+
+    public event EventHandler? Changed;
+
+    const double TMin = 20, TMax = 100;
+    int drag = -1, hover = -1;
+
+    public FanCurveEditor()
+    {
+        Focusable = true;
+        Cursor = System.Windows.Input.Cursors.Arrow;
+    }
+
+    Rect Plot => new(44, 12, Math.Max(10, ActualWidth - 58), Math.Max(10, ActualHeight - 42));
+
+    Point ToScreen(double t, double d)
+    {
+        var r = Plot;
+        return new Point(r.X + (t - TMin) / (TMax - TMin) * r.Width, r.Bottom - d / 100 * r.Height);
+    }
+
+    (double t, double d) FromScreen(Point p)
+    {
+        var r = Plot;
+        return (TMin + (p.X - r.X) / r.Width * (TMax - TMin), (r.Bottom - p.Y) / r.Height * 100);
+    }
+
+    int HitTest(Point p)
+    {
+        if (Points == null) return -1;
+        int best = -1;
+        double bestD = 16;
+        for (int i = 0; i < Points.Count; i++)
+        {
+            double d = (ToScreen(Points[i].Temp, Points[i].Duty) - p).Length;
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        return best;
+    }
+
+    protected override void OnMouseLeftButtonDown(System.Windows.Input.MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+        drag = HitTest(e.GetPosition(this));
+        if (drag >= 0) { CaptureMouse(); Focus(); e.Handled = true; }
+    }
+
+    protected override void OnMouseLeftButtonUp(System.Windows.Input.MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        if (drag >= 0) { drag = -1; ReleaseMouseCapture(); InvalidateVisual(); }
+    }
+
+    protected override void OnMouseMove(System.Windows.Input.MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        var pos = e.GetPosition(this);
+        if (drag < 0 || Points == null)
+        {
+            int h = HitTest(pos);
+            if (h != hover) { hover = h; Cursor = h >= 0 ? System.Windows.Input.Cursors.Hand : System.Windows.Input.Cursors.Arrow; InvalidateVisual(); }
+            return;
+        }
+        var (t, d) = FromScreen(pos);
+        MovePoint(drag, (int)Math.Round(t), (int)Math.Round(d / 5) * 5);
+    }
+
+    /// <summary>Mueve un punto respetando a sus vecinos y los márgenes seguros.</summary>
+    void MovePoint(int i, int temp, int duty)
+    {
+        var pts = Points!;
+        int n = pts.Count;
+        int tLo = i == 0 ? A16Control.Core.SafeLimits.FanTempMin : pts[i - 1].Temp + 1;
+        int tHi = i == n - 1 ? A16Control.Core.SafeLimits.FanTempMax : pts[i + 1].Temp - 1;
+        if (i == 0) tHi = Math.Min(tHi, A16Control.Core.SafeLimits.FirstPointMaxTemp);
+        if (i == n - 1) tLo = Math.Max(tLo, A16Control.Core.SafeLimits.HotTemp);
+        temp = Math.Clamp(temp, tLo, Math.Max(tLo, tHi));
+
+        int dLo = i == 0 ? A16Control.Core.SafeLimits.FanDutyMin : pts[i - 1].Duty;
+        int dHi = i == n - 1 ? 100 : pts[i + 1].Duty;
+        if (temp >= A16Control.Core.SafeLimits.HotTemp) dLo = Math.Max(dLo, A16Control.Core.SafeLimits.HotDutyMin);
+        duty = Math.Clamp(duty, Math.Max(dLo, A16Control.Core.SafeLimits.FanDutyMin), Math.Max(dLo, dHi));
+
+        if (pts[i].Temp == temp && pts[i].Duty == duty) return;
+        pts[i].Temp = temp;
+        pts[i].Duty = duty;
+        InvalidateVisual();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    protected override void OnKeyDown(System.Windows.Input.KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (Points == null || Points.Count == 0) return;
+        if (hover < 0) hover = 0;
+        var p = Points[hover];
+        switch (e.Key)
+        {
+            case System.Windows.Input.Key.Tab when Points.Count > 0:
+                hover = (hover + (System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Shift) ? Points.Count - 1 : 1)) % Points.Count;
+                InvalidateVisual(); e.Handled = true; break;
+            case System.Windows.Input.Key.Up: MovePoint(hover, p.Temp, p.Duty + 5); e.Handled = true; break;
+            case System.Windows.Input.Key.Down: MovePoint(hover, p.Temp, p.Duty - 5); e.Handled = true; break;
+            case System.Windows.Input.Key.Right: MovePoint(hover, p.Temp + 1, p.Duty); e.Handled = true; break;
+            case System.Windows.Input.Key.Left: MovePoint(hover, p.Temp - 1, p.Duty); e.Handled = true; break;
+        }
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        var r = Plot;
+        if (r.Width < 20) return;
+        dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, ActualWidth, ActualHeight));   // para recibir el ratón
+        var tf = new Typeface("Segoe UI");
+        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        var label = new SolidColorBrush(Color.FromArgb(150, 255, 255, 255));
+        var grid = new Pen(new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)), 1);
+
+        // zonas prohibidas: < 25 % y "caliente sin ventilar"
+        var bad = new SolidColorBrush(Color.FromArgb(34, 255, 60, 60));
+        var b0 = ToScreen(TMin, A16Control.Core.SafeLimits.FanDutyMin);
+        dc.DrawRectangle(bad, null, new Rect(new Point(r.X, b0.Y), new Point(r.Right, r.Bottom)));
+        var h0 = ToScreen(A16Control.Core.SafeLimits.HotTemp, A16Control.Core.SafeLimits.HotDutyMin);
+        dc.DrawRectangle(bad, null, new Rect(new Point(h0.X, h0.Y), new Point(r.Right, b0.Y)));
+
+        for (int t = 20; t <= 100; t += 10)
+        {
+            var a = ToScreen(t, 0);
+            dc.DrawLine(grid, a, ToScreen(t, 100));
+            var ft = new FormattedText($"{t}°", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, tf, 11, label, dpi);
+            dc.DrawText(ft, new Point(a.X - ft.Width / 2, r.Bottom + 6));
+        }
+        for (int d = 0; d <= 100; d += 25)
+        {
+            var a = ToScreen(TMin, d);
+            dc.DrawLine(grid, a, ToScreen(TMax, d));
+            var ft = new FormattedText($"{d}%", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, tf, 11, label, dpi);
+            dc.DrawText(ft, new Point(r.X - ft.Width - 8, a.Y - ft.Height / 2));
+        }
+
+        if (!double.IsNaN(CurrentTemp) && CurrentTemp > TMin)
+        {
+            var c = ToScreen(Math.Min(CurrentTemp, TMax), 0);
+            var pen = new Pen(new SolidColorBrush(Color.FromArgb(120, 255, 200, 0)), 1.5) { DashStyle = DashStyles.Dash };
+            dc.DrawLine(pen, c, new Point(c.X, r.Y));
+            var ft = new FormattedText($"CPU {CurrentTemp:0}°", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, tf, 11, Brushes.Gold, dpi);
+            dc.DrawText(ft, new Point(Math.Min(c.X + 4, r.Right - ft.Width), r.Y));
+        }
+
+        var pts = Points;
+        if (pts == null || pts.Count == 0) return;
+        var line = new StreamGeometry();
+        using (var g = line.Open())
+        {
+            g.BeginFigure(ToScreen(TMin, pts[0].Duty), false, false);
+            foreach (var p in pts) g.LineTo(ToScreen(p.Temp, p.Duty), true, true);
+            g.LineTo(ToScreen(TMax, pts[^1].Duty), true, true);
+        }
+        Color ac = Accent is SolidColorBrush sb ? sb.Color : Colors.DeepSkyBlue;
+        var area = line.Clone();
+        dc.DrawGeometry(null, new Pen(Accent, 2.5) { LineJoin = PenLineJoin.Round }, line);
+
+        for (int i = 0; i < pts.Count; i++)
+        {
+            var c = ToScreen(pts[i].Temp, pts[i].Duty);
+            bool hot = i == drag || i == hover;
+            dc.DrawEllipse(hot ? Accent : new SolidColorBrush(Color.FromRgb(30, 32, 38)), new Pen(Accent, 2.5), c, hot ? 8 : 6.5, hot ? 8 : 6.5);
+            if (hot)
+            {
+                var ft = new FormattedText($"{pts[i].Temp} °C · {pts[i].Duty} %", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, tf, 12, Brushes.White, dpi);
+                double x = Math.Clamp(c.X - ft.Width / 2, r.X, r.Right - ft.Width);
+                var bg = new Rect(x - 6, c.Y - ft.Height - 18, ft.Width + 12, ft.Height + 6);
+                dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(230, 20, 22, 28)), new Pen(new SolidColorBrush(ac), 1), bg, 5, 5);
+                dc.DrawText(ft, new Point(x, bg.Y + 3));
+            }
+        }
+    }
+}
+
 /// <summary>Dibujo del teclado del portátil iluminado con el color o efecto elegido.</summary>
 public sealed class KeyboardPreview : FrameworkElement
 {

@@ -48,8 +48,11 @@
             </StackPanel>
         </Border>
 
-        <TextBlock Text="Modo" Margin="0,12,0,6" FontWeight="SemiBold" />
-        <ItemsControl ItemTemplate="{StaticResource ModePill}">
+        <DockPanel Margin="0,12,0,6">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding ActiveModeText}" Style="{StaticResource Hint}" VerticalAlignment="Center" />
+            <TextBlock Text="Modo" FontWeight="SemiBold" />
+        </DockPanel>
+        <ItemsControl ItemTemplate="{StaticResource ModeIconPill}">
             <ItemsControl.Style>
                 <Style TargetType="ItemsControl">
                     <Setter Property="ItemsSource" Value="{Binding ModesAC}" />

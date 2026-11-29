@@ -3,7 +3,39 @@ using System.Text.Json.Serialization;
 
 namespace A16Control.Core;
 
-public enum Perf { Silencioso = 0, Equilibrado = 1, Gaming = 2, Turbo = 3 }
+public enum Perf { Silencioso = 0, Equilibrado = 1, Gaming = 2, Turbo = 3, Personalizado = 4 }
+
+/// <summary>Cómo se controlan los ventiladores en un perfil personalizado.</summary>
+public enum FanControlMode { Automatico = 0, Rapido = 1, Maximo = 2, Curva = 3 }
+
+public sealed class FanPoint
+{
+    public int Temp { get; set; }   // °C
+    public int Duty { get; set; }   // % del ventilador
+    public FanPoint() { }
+    public FanPoint(int temp, int duty) { Temp = temp; Duty = duty; }
+    public FanPoint Clone() => new(Temp, Duty);
+}
+
+/// <summary>Perfil personalizado: vatios de la CPU, potencia de la gráfica y ventiladores.</summary>
+public sealed class CustomProfile
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Name { get; set; } = "Mi perfil";
+    public int CpuFast { get; set; } = 80;       // fPPT, W
+    public int CpuSlow { get; set; } = 65;       // sPPT, W
+    public int CpuSustained { get; set; } = 25;  // SPL, W
+    public bool GpuBoost { get; set; } = true;   // potencia alta de la dGPU (BIOS)
+    public int GpuLimit { get; set; }            // W; 0 = no tocar el límite del driver
+    public FanControlMode Fans { get; set; } = FanControlMode.Curva;
+    public List<FanPoint> Curve { get; set; } = FanCurve.Factory();
+
+    public CustomProfile Clone() => new()
+    {
+        Id = Guid.NewGuid().ToString("N"), Name = Name, CpuFast = CpuFast, CpuSlow = CpuSlow, CpuSustained = CpuSustained,
+        GpuBoost = GpuBoost, GpuLimit = GpuLimit, Fans = Fans, Curve = Curve.Select(p => p.Clone()).ToList(),
+    };
+}
 
 public enum GpuResult { Ok, Busy, Cancelled, Error }
 
@@ -71,6 +103,7 @@ public sealed class KeyboardSettings
         [Perf.Equilibrado] = "#FFFFFF",
         [Perf.Gaming] = "#FF7A00",
         [Perf.Turbo] = "#FF1E3C",
+        [Perf.Personalizado] = "#C83CFF",
     };
     public List<KeyboardPreset> Presets { get; set; } = new();
 }
@@ -101,6 +134,17 @@ public sealed class AppSettings
     public string Theme { get; set; } = "System";  // System, Dark, Light
     public bool FirstRunDone { get; set; }
     public KeyboardSettings Keyboard { get; set; } = new();
+    public List<CustomProfile> CustomProfiles { get; set; } = new();
+    public string? ActiveCustomId { get; set; }
+
+    /// <summary>Perfil personalizado en uso (crea uno si no hay ninguno).</summary>
+    public CustomProfile ActiveCustom()
+    {
+        if (CustomProfiles.Count == 0) CustomProfiles.Add(new CustomProfile { Name = "Mi perfil" });
+        var p = CustomProfiles.FirstOrDefault(x => x.Id == ActiveCustomId) ?? CustomProfiles[0];
+        ActiveCustomId = p.Id;
+        return p;
+    }
 
     static string FilePath => Path.Combine(Log.Dir, "settings.json");
 
@@ -147,7 +191,10 @@ public sealed class AppSettings
 
     static AppSettings Sanitize(AppSettings s)
     {
-        if (s.ModeDC is Perf.Gaming or Perf.Turbo) s.ModeDC = Perf.Equilibrado;
+        if (s.ModeDC is Perf.Gaming or Perf.Turbo or Perf.Personalizado) s.ModeDC = Perf.Equilibrado;
+        if (!Enum.IsDefined(s.ModeAC)) s.ModeAC = Perf.Equilibrado;
+        s.CustomProfiles ??= new();
+        foreach (var p in s.CustomProfiles) SafeLimits.Sanitize(p, gpuOn: false);
         s.ChargeStop = Math.Clamp(s.ChargeStop, 50, 100);
         s.Keyboard ??= new();
         s.Keyboard.Brightness = Math.Clamp(s.Keyboard.Brightness, 0, 100);

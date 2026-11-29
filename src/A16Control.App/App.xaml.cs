@@ -220,6 +220,9 @@ public partial class App : Application
         settings.Keyboard.Color = "#00C8FF";
         settings.Keyboard.Presets.Add(new KeyboardPreset { Name = "Clase", Effect = KbEffect.Estatico, Color = "#FFFFFF", Brightness = 40, Speed = 50 });
         settings.Keyboard.Presets.Add(new KeyboardPreset { Name = "Gaming", Effect = KbEffect.Ola, Color = "#FF1E3C", Brightness = 100, Speed = 70 });
+        settings.CustomProfiles.Add(new CustomProfile { Name = "Juegos silencioso", CpuFast = 70, CpuSlow = 55, CpuSustained = 22, GpuBoost = true, Fans = FanControlMode.Curva,
+            Curve = [new(40, 25), new(55, 30), new(62, 38), new(68, 48), new(74, 60), new(80, 72), new(85, 85), new(92, 100)] });
+        settings.ActiveCustomId = settings.CustomProfiles[0].Id;
         ThemeHelper.Apply("Dark");
         controller = new AppController(settings, new NullWmi(), new NullSys(), keyboard: false);
         VM = new MainViewModel(controller);
@@ -244,6 +247,16 @@ public partial class App : Application
             Save(w, Path.Combine(dir, $"{name}{(battery ? "-bateria" : "")}.png"));
             File.AppendAllText(Path.Combine(dir, "scroll.txt"), name + ": " + DescribeScroll(w) + Environment.NewLine);
             if (name == "teclado") File.AppendAllText(Path.Combine(dir, "scroll.txt"), "rueda: " + await TestWheel(w) + Environment.NewLine);
+            if (name == "rendimiento")
+            {
+                foreach (var (offset, suffix) in new[] { (560.0, "-perfil"), (1100.0, "-curva") })
+                {
+                    ScrollTo(w, offset);
+                    await Task.Delay(700);
+                    Save(w, Path.Combine(dir, $"{name}{suffix}{(battery ? "-bateria" : "")}.png"));
+                }
+                ScrollTo(w, 0);
+            }
         }
         var fl = new TrayFlyout { WindowBackdropType = Wpf.Ui.Controls.WindowBackdropType.None, Left = -20000, Top = 0, ShowActivated = false };
         fl.Background = (Brush)FindResource("ApplicationBackgroundBrush");
@@ -253,6 +266,16 @@ public partial class App : Application
         fl.Close();
         w.AllowClose = true;
         w.Close();
+    }
+
+    static void ScrollTo(DependencyObject root, double offset)
+    {
+        void Walk(DependencyObject d)
+        {
+            if (d is System.Windows.Controls.ScrollViewer s && s.ScrollableHeight > 0) { s.ScrollToVerticalOffset(Math.Min(offset, s.ScrollableHeight)); return; }
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) Walk(VisualTreeHelper.GetChild(d, i));
+        }
+        Walk(root);
     }
 
     /// <summary>Simula la rueda del ratón sobre un texto de la página y devuelve cuánto se ha desplazado.</summary>
@@ -318,6 +341,8 @@ public partial class App : Application
         public bool Available() => false;
         public int? Get(string method, bool quiet = true) => null;
         public bool Set(string method, long value) => false;
+        public bool Invoke(string method, IReadOnlyDictionary<string, long> args) => false;
+        public IReadOnlyDictionary<string, int>? Query(string method, string argName, long argValue) => null;
     }
 
     sealed class NullSys : ISystemOps

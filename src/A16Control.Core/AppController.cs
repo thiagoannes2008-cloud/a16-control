@@ -17,6 +17,12 @@ public sealed record AppState
     public IReadOnlyList<string> GccProcesses { get; init; } = [];
     public Perf ActiveMode { get; init; }
     public ModelInfo Model { get; init; } = new("", "", "");
+    /// <summary>Límites de vatios de la RTX según el driver (null si está apagada o no se pueden leer).</summary>
+    public GpuPowerInfo? GpuPower { get; init; }
+    /// <summary>null = sin probar; false = el driver no deja cambiar el límite en este portátil.</summary>
+    public bool? GpuLimitSupported { get; init; }
+    /// <summary>Escribiendo la curva de ventiladores (tarda unos segundos).</summary>
+    public bool ApplyingProfile { get; init; }
 }
 
 /// <summary>Cerebro de la app: aplica perfiles al enchufar/desenchufar, gráfica automática, teclado, carga y refresco.</summary>
@@ -33,6 +39,8 @@ public sealed class AppController : IDisposable
     AppState state = new();
     bool pendingAutoOff, autoOffNotified;
     int? lastCpuTemp;
+    string? curveWritten;       // última curva enviada a la BIOS (no repetir 14 s de escritura)
+    bool gpuLimitTouched;       // hemos cambiado el límite del driver y hay que devolverlo al salir del perfil
 
     public AppSettings Settings { get; }
     public AppState State => state;
@@ -123,6 +131,7 @@ public sealed class AppController : IDisposable
         if (resumed)
         {
             kb?.Invalidate();
+            curveWritten = null;   // la BIOS puede haber vuelto a su curva
             if (state.WmiOk) BatteryService.ApplyChargeLimit(wmi, Settings.ChargeStop);
         }
         ApplyPowerSourceCore(initial: resumed);
@@ -161,10 +170,75 @@ public sealed class AppController : IDisposable
     void ApplyPerfCore(bool ac)
     {
         Perf m = ModeFor(ac);
-        PerformanceService.Apply(wmi, m, ac, state.GpuOn, state.Model.IsA16Gen3);
-        if (Settings.SyncWindowsPower) WinPower.Set(m);
-        Update(s => s with { ActiveMode = m });
+        CustomProfile? custom = null;
+        bool writeCurve = false;
+        if (m == Perf.Personalizado)
+        {
+            custom = SafeLimits.Sanitize(Settings.ActiveCustom().Clone(), state.GpuOn, state.GpuPower);
+            string key = custom.Fans == FanControlMode.Curva ? string.Join(";", FanCurve.ToBiosPoints(custom.Curve)) : "";
+            writeCurve = custom.Fans == FanControlMode.Curva && key != curveWritten;
+            if (writeCurve) Update(s => s with { ApplyingProfile = true });
+            curveWritten = custom.Fans == FanControlMode.Curva ? key : null;
+        }
+        else curveWritten = null;   // otro modo: la BIOS vuelve a su curva, hay que reescribir la próxima vez
+
+        PerformanceService.Apply(wmi, m, ac, state.GpuOn, state.Model.IsA16Gen3, custom, sys.Sleep, writeCurve);
+        ApplyGpuLimit(custom);
+        if (Settings.SyncWindowsPower) WinPower.Set(m == Perf.Personalizado ? Perf.Turbo : m);
+        Update(s => s with { ActiveMode = m, ApplyingProfile = false });
     }
+
+    /// <summary>Límite de vatios de la RTX por el driver: solo en perfiles personalizados y si el driver lo admite.</summary>
+    void ApplyGpuLimit(CustomProfile? custom)
+    {
+        if (!state.GpuOn) { gpuLimitTouched = false; return; }
+        var info = GpuPowerService.Read();
+        Update(s => s with { GpuPower = info });
+        if (custom is { GpuLimit: > 0 } && state.GpuLimitSupported != false)
+        {
+            bool ok = GpuPowerService.SetLimit(custom.GpuLimit, info);
+            gpuLimitTouched |= ok;
+            Update(s => s with { GpuLimitSupported = ok, GpuPower = GpuPowerService.Read() ?? info });
+        }
+        else if (gpuLimitTouched && info != null)
+        {
+            GpuPowerService.SetLimit((int)Math.Round(info.Default), info);   // devolver el límite de fábrica
+            gpuLimitTouched = false;
+        }
+    }
+
+    // ------------------------------------------------------------------ perfiles personalizados
+    /// <summary>Guarda el perfil y, si está en uso, lo aplica ya. Devuelve el perfil tal como queda tras los márgenes.</summary>
+    public Task<CustomProfile> SaveCustomProfileAsync(CustomProfile edited, bool use) => hw.Run(() =>
+    {
+        var p = SafeLimits.Sanitize(edited, gpuOn: false, state.GpuPower);
+        int i = Settings.CustomProfiles.FindIndex(x => x.Id == p.Id);
+        if (i >= 0) Settings.CustomProfiles[i] = p; else Settings.CustomProfiles.Add(p);
+        if (use) { Settings.ActiveCustomId = p.Id; Settings.ModeAC = Perf.Personalizado; }
+        Settings.Save();
+        if (state.WmiOk && state.OnAC && Settings.ModeAC == Perf.Personalizado && Settings.ActiveCustomId == p.Id)
+        {
+            ApplyPerfCore(true);
+            ApplyKeyboardCore(force: false);
+        }
+        return p;
+    });
+
+    public void DeleteCustomProfile(string id)
+    {
+        Settings.CustomProfiles.RemoveAll(x => x.Id == id);
+        if (Settings.ActiveCustomId == id) Settings.ActiveCustomId = Settings.CustomProfiles.FirstOrDefault()?.Id;
+        if (Settings.CustomProfiles.Count == 0 && Settings.ModeAC == Perf.Personalizado) Settings.ModeAC = Perf.Equilibrado;
+        Settings.Save();
+        hw.Post(() => { if (state.WmiOk && state.OnAC) ApplyPerfCore(true); });
+    }
+
+    /// <summary>Curva que tiene ahora mismo la BIOS (null si no se puede leer).</summary>
+    public Task<List<FanPoint>?> ReadBiosCurveAsync() => hw.Run(() =>
+    {
+        var pts = FanCurve.Read(wmi);
+        return pts?.Take(SafeLimits.CurvePoints).Select(p => new FanPoint(p.Temp, FanCurve.FromBios(p.Value))).ToList();
+    });
 
     // ------------------------------------------------------------------ gráfica
     string? GpuOffCore(bool interactive)
@@ -224,7 +298,7 @@ public sealed class AppController : IDisposable
     // ------------------------------------------------------------------ modos
     public void SetMode(bool forAC, Perf m)
     {
-        if (!forAC && m is Perf.Gaming or Perf.Turbo) return;
+        if (!forAC && m is Perf.Gaming or Perf.Turbo or Perf.Personalizado) return;
         if (forAC) Settings.ModeAC = m; else Settings.ModeDC = m;
         Settings.Save();
         hw.Post(() =>
@@ -240,7 +314,7 @@ public sealed class AppController : IDisposable
     {
         bool ac = state.OnAC;
         Perf cur = ac ? Settings.ModeAC : Settings.ModeDC;
-        int max = ac ? 4 : 2;
+        int max = ac ? (Settings.CustomProfiles.Count > 0 ? 5 : 4) : 2;
         var next = (Perf)(((int)cur + 1) % max);
         SetMode(ac, next);
         return next;
