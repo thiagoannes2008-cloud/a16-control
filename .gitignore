@@ -1,0 +1,14 @@
+# Compilación
+bin/
+obj/
+dist/
+publish/
+*.user
+*.suo
+.vs/
+.vscode/
+TestResults/
+
+# Nunca subir binarios ni volcados de GIGABYTE Control Center
+gcc-dumps/
+*.ildump.txt
