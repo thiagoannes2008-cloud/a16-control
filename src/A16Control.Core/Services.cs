@@ -257,11 +257,15 @@ public static class SensorService
 {
     static int? Range(int? v, int lo, int hi) => v is { } x && x >= lo && x <= hi ? x : null;
 
-    /// <summary>La BIOS da las RPM con los bytes invertidos (GccWmiTool.GetBytesInt16).</summary>
+    /// <summary>
+    /// RPM del ventilador. En el A16 3WH la BIOS las da tal cual (p. ej. 2439); otros modelos las dan con los
+    /// bytes invertidos (GccWmiTool.GetBytesInt16), así que solo se invierten si el valor directo no es posible.
+    /// </summary>
     public static int? Rpm(int? raw)
     {
         if (raw is not { } v) return null;
         int x = v & 0xFFFF;
+        if (x <= 9000) return x;
         int sw = ((x & 0xFF) << 8) | ((x >> 8) & 0xFF);
         return sw <= 9000 ? sw : null;
     }

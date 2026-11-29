@@ -1,5 +1,9 @@
 # Cambios
 
+## 2.1.1
+
+- Las RPM de los ventiladores vuelven a verse: en el A16 3WH la BIOS las da tal cual y la app les daba la vuelta a los bytes, con lo que salían como «—».
+
 ## 2.1.0
 
 - **Perfiles personalizados**: quinto modo, Personalizado, con tantos perfiles como quieras.

@@ -250,7 +250,9 @@ public class BatteryAndSensorTests
     }
 
     [Theory]
-    [InlineData(0x2C0B, 2860)]   // 0x0B2C con los bytes invertidos
+    [InlineData(2439, 2439)]     // lectura real del A16 3WH: la BIOS da las RPM tal cual
+    [InlineData(2752, 2752)]
+    [InlineData(0x2C0B, 2860)]   // otros modelos: 0x0B2C con los bytes invertidos
     [InlineData(0, 0)]
     [InlineData(0xFFFF, null)]
     public void Rpm_ConBytesInvertidos(int raw, int? esperado) => Assert.Equal(esperado, SensorService.Rpm(raw));

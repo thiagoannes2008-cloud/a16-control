@@ -88,7 +88,8 @@ La columna *single* es con la dGPU apagada y la *double*, con la dGPU encendida.
 |---|---|
 | Temperatura de la CPU (°C) | `getCpuTemp` |
 | Temperatura de la GPU (°C) | `getGpuTemp1` |
-| RPM de los ventiladores | `getRpm1` (CPU) y `getRpm2` (GPU), con los dos bytes intercambiados (`GccWmiTool.GetBytesInt16`) |
+| RPM de los ventiladores | `getRpm1` (CPU) y `getRpm2` (GPU). En el A16 3WH vienen tal cual (lectura real: 2439 y 2752); GCC prevé otros modelos con los dos bytes intercambiados (`GccWmiTool.GetBytesInt16`) |
+| % de los ventiladores | `GetCPUFanDuty` y `GetGPUFanDuty` (lectura real: 31 y 35) |
 
 ## Interruptores (`CWMI` de GCC)
 
