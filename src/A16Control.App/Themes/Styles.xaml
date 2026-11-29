@@ -178,10 +178,11 @@
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
     </Style>
 
-    <!-- Contenedor estándar de página -->
-    <Style x:Key="PageScroll" TargetType="ScrollViewer">
-        <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
-        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+    <!-- Contenedor estándar de página. El scroll lo hace el NavigationView de WPF-UI:
+         un ScrollViewer propio aquí se queda la rueda del ratón sin poder desplazar nada. -->
+    <Style x:Key="PageRoot" TargetType="Border">
         <Setter Property="Padding" Value="28,8,28,28" />
+        <Setter Property="MaxWidth" Value="1240" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
     </Style>
 </ResourceDictionary>

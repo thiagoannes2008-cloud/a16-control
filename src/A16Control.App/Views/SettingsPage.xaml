@@ -4,7 +4,7 @@
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       xmlns:sys="clr-namespace:System;assembly=System.Runtime"
       Title="Ajustes">
-    <ScrollViewer Style="{StaticResource PageScroll}">
+    <Border Style="{StaticResource PageRoot}">
         <StackPanel>
             <TextBlock Style="{StaticResource PageTitle}" Text="Ajustes" />
 
@@ -78,5 +78,5 @@
                 </StackPanel>
             </ui:Card>
         </StackPanel>
-    </ScrollViewer>
+    </Border>
 </Page>

@@ -4,7 +4,7 @@
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       xmlns:c="clr-namespace:A16Control.App.Controls"
       Title="Inicio">
-    <ScrollViewer Style="{StaticResource PageScroll}">
+    <Border Style="{StaticResource PageRoot}">
         <StackPanel>
             <TextBlock Style="{StaticResource PageTitle}" Text="Inicio" />
             <TextBlock Style="{StaticResource Hint}" Text="{Binding ModelText}" />
@@ -19,7 +19,7 @@
                     <ui:Button DockPanel.Dock="Right" Content="Desactivar GCC" Appearance="Primary" Command="{Binding DisableGccCommand}" VerticalAlignment="Center" />
                     <ui:SymbolIcon Symbol="Warning24" FontSize="22" Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="0,0,12,0" VerticalAlignment="Center" />
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="GIGABYTE Control Center sigue abierto" FontWeight="SemiBold" />
+                        <TextBlock Text="GIGABYTE Control Center sigue abierto" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         <TextBlock Style="{StaticResource Hint}" Text="Puede deshacer los ajustes de A16 Control. Desactívalo para que no se pisen." />
                     </StackPanel>
                 </DockPanel>
@@ -153,5 +153,5 @@
             <TextBlock Margin="0,16,0,0" Style="{StaticResource Hint}"
                        Text="Atajos: Ctrl+Alt+M cambia de modo · Ctrl+Alt+G enciende o apaga la gráfica · Ctrl+Alt+K enciende o apaga la luz del teclado." />
         </StackPanel>
-    </ScrollViewer>
+    </Border>
 </Page>

@@ -3,7 +3,7 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       Title="Pantalla">
-    <ScrollViewer Style="{StaticResource PageScroll}">
+    <Border Style="{StaticResource PageRoot}">
         <StackPanel>
             <TextBlock Style="{StaticResource PageTitle}" Text="Pantalla" />
             <TextBlock Style="{StaticResource Hint}" Text="{Binding DisplayText, StringFormat=Pantalla principal: {0}}" />
@@ -46,5 +46,5 @@
                 </ui:CardControl>
             </Grid>
         </StackPanel>
-    </ScrollViewer>
+    </Border>
 </Page>

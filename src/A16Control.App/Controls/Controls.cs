@@ -146,6 +146,13 @@ public sealed class KeyboardPreview : FrameworkElement
         [1.2, 1.2, 1.2, 1.2, 5.6, 1.2, 1.2, 1, 1, 1, 2, 1],
     ];
 
+    /// <summary>Mantiene la proporción de un teclado de verdad (≈ 3:1) para que las teclas no se aplasten.</summary>
+    protected override Size MeasureOverride(Size available)
+    {
+        double w = double.IsInfinity(available.Width) ? 600 : available.Width;
+        return new Size(w, Math.Clamp(w * 0.34, 120, 300));
+    }
+
     protected override void OnRender(DrawingContext dc)
     {
         double w = ActualWidth, h = ActualHeight;

@@ -4,7 +4,7 @@
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       xmlns:c="clr-namespace:A16Control.App.Controls"
       Title="Teclado">
-    <ScrollViewer Style="{StaticResource PageScroll}">
+    <Border Style="{StaticResource PageRoot}">
         <StackPanel>
             <TextBlock Style="{StaticResource PageTitle}" Text="Iluminación del teclado" />
             <TextBlock Style="{StaticResource Hint}" Text="{Binding KeyboardInfo}" />
@@ -20,9 +20,9 @@
                     <ColumnDefinition Width="300" />
                 </Grid.ColumnDefinitions>
                 <ui:Card Padding="18">
-                    <c:KeyboardPreview Height="190" Light="{Binding KbPreviewBrush}" Intensity="{Binding KbPreviewOpacity}" />
+                    <c:KeyboardPreview Light="{Binding KbPreviewBrush}" Intensity="{Binding KbPreviewOpacity}" />
                 </ui:Card>
-                <ui:Card Grid.Column="1" Margin="12,0,0,0" Padding="18" VerticalContentAlignment="Top">
+                <ui:Card Grid.Column="1" Margin="12,0,0,0" Padding="18" VerticalAlignment="Stretch" VerticalContentAlignment="Top">
                     <StackPanel>
                         <TextBlock Text="Brillo" FontWeight="SemiBold" />
                         <DockPanel Margin="0,6,0,0">
@@ -197,5 +197,5 @@
                 </StackPanel>
             </ui:Card>
         </StackPanel>
-    </ScrollViewer>
+    </Border>
 </Page>

@@ -4,7 +4,7 @@
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       xmlns:c="clr-namespace:A16Control.App.Controls"
       Title="Batería">
-    <ScrollViewer Style="{StaticResource PageScroll}">
+    <Border Style="{StaticResource PageRoot}">
         <StackPanel>
             <TextBlock Style="{StaticResource PageTitle}" Text="Batería" />
 
@@ -49,5 +49,5 @@
             <TextBlock Style="{StaticResource Hint}"
                        Text="Si casi siempre lo tienes enchufado, cargar hasta el 80 % alarga mucho la vida de la batería. Antes de un viaje, ponlo al 100 %. Lo aplica la propia BIOS, así que funciona aunque cierres la app." />
         </StackPanel>
-    </ScrollViewer>
+    </Border>
 </Page>

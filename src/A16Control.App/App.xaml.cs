@@ -226,7 +226,10 @@ public partial class App : Application
         bool battery = Environment.GetCommandLineArgs().Contains("--battery");
         VM.LoadDemo(battery);
 
-        var w = new MainWindow { WindowBackdropType = Wpf.Ui.Controls.WindowBackdropType.None, Left = -20000, Top = 0, Width = 1180, Height = 800, ShowActivated = false };
+        var argv = Environment.GetCommandLineArgs();
+        int wi = Array.IndexOf(argv, "--width");
+        double width = wi >= 0 ? double.Parse(argv[wi + 1]) : 1180, height = wi >= 0 ? double.Parse(argv[wi + 2]) : 800;
+        var w = new MainWindow { WindowBackdropType = Wpf.Ui.Controls.WindowBackdropType.None, Left = -20000, Top = 0, Width = width, Height = height, ShowActivated = false };
         w.Background = (Brush)FindResource("ApplicationBackgroundBrush");
         w.Show();
         var pages = new (Type, string)[]
@@ -239,6 +242,8 @@ public partial class App : Application
             w.Navigate(type);
             await Task.Delay(700);
             Save(w, Path.Combine(dir, $"{name}{(battery ? "-bateria" : "")}.png"));
+            File.AppendAllText(Path.Combine(dir, "scroll.txt"), name + ": " + DescribeScroll(w) + Environment.NewLine);
+            if (name == "teclado") File.AppendAllText(Path.Combine(dir, "scroll.txt"), "rueda: " + await TestWheel(w) + Environment.NewLine);
         }
         var fl = new TrayFlyout { WindowBackdropType = Wpf.Ui.Controls.WindowBackdropType.None, Left = -20000, Top = 0, ShowActivated = false };
         fl.Background = (Brush)FindResource("ApplicationBackgroundBrush");
@@ -248,6 +253,42 @@ public partial class App : Application
         fl.Close();
         w.AllowClose = true;
         w.Close();
+    }
+
+    /// <summary>Simula la rueda del ratón sobre un texto de la página y devuelve cuánto se ha desplazado.</summary>
+    static async Task<string> TestWheel(Window w)
+    {
+        System.Windows.Controls.ScrollViewer? sv = null;
+        System.Windows.Controls.TextBlock? target = null;
+        void Walk(DependencyObject d)
+        {
+            if (d is System.Windows.Controls.ScrollViewer s && s.ScrollableHeight > 0) sv ??= s;
+            if (sv != null && target == null && d is System.Windows.Controls.TextBlock tb && tb.Text == "Efecto") target = tb;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) Walk(VisualTreeHelper.GetChild(d, i));
+        }
+        Walk(w);
+        if (sv == null || target == null) return "no encontrado";
+        double before = sv.VerticalOffset;
+        target.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, -120) { RoutedEvent = UIElement.MouseWheelEvent });
+        await Task.Delay(600);
+        double after = sv.VerticalOffset;
+        sv.ScrollToTop();
+        await Task.Delay(300);
+        return $"offset {before:0} → {after:0}";
+    }
+
+    /// <summary>Para depurar el scroll: qué ScrollViewer hay en la ventana y cuánto recorrido tienen.</summary>
+    static string DescribeScroll(DependencyObject root)
+    {
+        var parts = new List<string>();
+        void Walk(DependencyObject d)
+        {
+            if (d is System.Windows.Controls.ScrollViewer sv && sv.ExtentHeight > 0)
+                parts.Add($"{sv.GetType().Name}[{sv.Name}] extent={sv.ExtentHeight:0} viewport={sv.ViewportHeight:0} scrollable={sv.ScrollableHeight:0}");
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) Walk(VisualTreeHelper.GetChild(d, i));
+        }
+        Walk(root);
+        return string.Join(" | ", parts.Where(p => !p.Contains("viewport=0")));
     }
 
     static void Save(Window w, string path)

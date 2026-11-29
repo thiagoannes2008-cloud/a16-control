@@ -1,5 +1,11 @@
 # Cambios
 
+## 2.0.1
+
+- La rueda del ratón vuelve a hacer scroll en todas las páginas (había dos `ScrollViewer` anidados y el de dentro se quedaba la rueda).
+- Con la ventana grande o maximizada el contenido tiene un ancho máximo y el dibujo del teclado mantiene su proporción.
+- El título del aviso de GCC ya se lee en el tema oscuro, y la tarjeta de brillo queda alineada con la vista previa del teclado.
+
 ## 2.0.0
 
 - Nueva interfaz WPF con estilo de Windows 11 (Mica, tema claro/oscuro), navegación lateral y panel rápido en la bandeja.

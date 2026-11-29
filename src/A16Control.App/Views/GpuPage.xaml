@@ -3,7 +3,7 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       Title="Gráfica">
-    <ScrollViewer Style="{StaticResource PageScroll}">
+    <Border Style="{StaticResource PageRoot}">
         <StackPanel>
             <TextBlock Style="{StaticResource PageTitle}" Text="Gráfica NVIDIA" />
             <TextBlock Style="{StaticResource Hint}"
@@ -85,5 +85,5 @@
                 <TextBlock Text="Abrir el Panel de control de NVIDIA" />
             </ui:CardAction>
         </StackPanel>
-    </ScrollViewer>
+    </Border>
 </Page>
