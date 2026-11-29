@@ -1,0 +1,157 @@
+<Page x:Class="A16Control.App.Views.HomePage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:c="clr-namespace:A16Control.App.Controls"
+      Title="Inicio">
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource PageTitle}" Text="Inicio" />
+            <TextBlock Style="{StaticResource Hint}" Text="{Binding ModelText}" />
+
+            <ui:InfoBar Margin="0,16,0,0" Title="Sin acceso a la BIOS" Message="{Binding StatusMessage}" Severity="Error" IsClosable="False"
+                        IsOpen="{Binding StatusMessage, Converter={StaticResource HasText}}" />
+
+            <Border Margin="0,16,0,0" Padding="16,12" CornerRadius="8" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource SystemFillColorCautionBrush}" BorderThickness="1"
+                    Visibility="{Binding GccRunning, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <ui:Button DockPanel.Dock="Right" Content="Desactivar GCC" Appearance="Primary" Command="{Binding DisableGccCommand}" VerticalAlignment="Center" />
+                    <ui:SymbolIcon Symbol="Warning24" FontSize="22" Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="GIGABYTE Control Center sigue abierto" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Puede deshacer los ajustes de A16 Control. Desactívalo para que no se pisen." />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Sensores -->
+            <UniformGrid Columns="4" Margin="0,16,0,0">
+                <ui:Card Margin="0,0,8,0" Padding="16">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Temperature24" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                            <TextBlock Text="CPU" Margin="8,0,0,0" Style="{StaticResource Hint}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding CpuTempText}" FontSize="28" FontWeight="SemiBold" Margin="0,8,0,0" />
+                        <TextBlock Text="{Binding ActiveModeText, StringFormat=Modo {0}}" Style="{StaticResource Hint}" />
+                    </StackPanel>
+                </ui:Card>
+                <ui:Card Margin="4,0,4,0" Padding="16">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="DeveloperBoard24" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                            <TextBlock Text="Gráfica NVIDIA" Margin="8,0,0,0" Style="{StaticResource Hint}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding GpuTempText}" FontSize="28" FontWeight="SemiBold" Margin="0,8,0,0" />
+                        <TextBlock Text="{Binding GpuStateText}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </ui:Card>
+                <ui:Card Margin="4,0,4,0" Padding="16">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="WeatherSqualls24" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                            <TextBlock Text="Ventiladores" Margin="8,0,0,0" Style="{StaticResource Hint}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding FansText}" FontSize="28" FontWeight="SemiBold" Margin="0,8,0,0" />
+                        <TextBlock Text="CPU · GPU (rpm)" Style="{StaticResource Hint}" />
+                    </StackPanel>
+                </ui:Card>
+                <ui:Card Margin="8,0,0,0" Padding="16">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="BatteryCharge24" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                            <TextBlock Text="Batería" Margin="8,0,0,0" Style="{StaticResource Hint}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding BatteryText}" FontSize="28" FontWeight="SemiBold" Margin="0,8,0,0" />
+                        <TextBlock Text="{Binding WattsText}" Style="{StaticResource Hint}" />
+                        <TextBlock Text="{Binding TimeLeftText}" Style="{StaticResource Hint}" Visibility="{Binding TimeLeftText, Converter={StaticResource HasTextVis}}" />
+                    </StackPanel>
+                </ui:Card>
+            </UniformGrid>
+
+            <!-- Controles rápidos -->
+            <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="1.6*" />
+                </Grid.ColumnDefinitions>
+                <ui:Card Grid.Column="0" Margin="0,0,8,0" Padding="18" VerticalAlignment="Stretch" VerticalContentAlignment="Top">
+                    <StackPanel>
+                        <DockPanel>
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding GpuOn}" IsEnabled="{Binding GpuSwitchEnabled}"
+                                             AutomationProperties.Name="Encender o apagar la gráfica NVIDIA" />
+                            <TextBlock Text="Gráfica NVIDIA" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding GpuStateText}" Margin="0,4,0,0" Style="{StaticResource Hint}" />
+                        <ui:ProgressRing IsIndeterminate="True" Width="22" Height="22" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                         Visibility="{Binding GpuBusy, Converter={StaticResource BoolToVis}}" />
+                        <Separator Margin="0,14" />
+                        <DockPanel>
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding GpuAuto}" AutomationProperties.Name="Gráfica automática según la corriente" />
+                            <StackPanel>
+                                <TextBlock Text="Automática" FontWeight="SemiBold" />
+                                <TextBlock Style="{StaticResource Hint}" Text="Apagada con batería, encendida al enchufar" />
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Margin="0,10,0,0" Text="{Binding GpuMessage}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                   Visibility="{Binding GpuMessage, Converter={StaticResource HasTextVis}}" />
+                    </StackPanel>
+                </ui:Card>
+
+                <ui:Card Grid.Column="1" Margin="8,0,0,0" Padding="18" VerticalContentAlignment="Top">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding PowerText}" Style="{StaticResource Hint}" VerticalAlignment="Center" />
+                            <TextBlock Text="Modo de rendimiento" FontSize="16" FontWeight="SemiBold" />
+                        </DockPanel>
+                        <ItemsControl Margin="0,12,0,0" ItemTemplate="{StaticResource ModePill}">
+                            <ItemsControl.Style>
+                                <Style TargetType="ItemsControl">
+                                    <Setter Property="ItemsSource" Value="{Binding ModesAC}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding OnAC}" Value="False">
+                                            <Setter Property="ItemsSource" Value="{Binding ModesDC}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ItemsControl.Style>
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Rows="1" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding CpuWattsText}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </ui:Card>
+            </Grid>
+
+            <!-- Gráficas -->
+            <Grid Margin="0,16,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <ui:Card Grid.Column="0" Margin="0,0,8,0" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="Temperatura de la CPU" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Últimos 5 minutos" />
+                        <c:SparkChart Height="120" Margin="0,10,0,0" Values="{Binding CpuHistory}" Unit=" °C" Minimum="30" Maximum="95"
+                                      Stroke="{DynamicResource AccentFillColorDefaultBrush}" />
+                    </StackPanel>
+                </ui:Card>
+                <ui:Card Grid.Column="1" Margin="8,0,0,0" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="Consumo de la batería" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Vatios que entran o salen, últimos 5 minutos" />
+                        <c:SparkChart Height="120" Margin="0,10,0,0" Values="{Binding WattsHistory}" Unit=" W" Minimum="0" Stroke="#FF00D27A" />
+                    </StackPanel>
+                </ui:Card>
+            </Grid>
+
+            <TextBlock Margin="0,16,0,0" Style="{StaticResource Hint}"
+                       Text="Atajos: Ctrl+Alt+M cambia de modo · Ctrl+Alt+G enciende o apaga la gráfica · Ctrl+Alt+K enciende o apaga la luz del teclado." />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

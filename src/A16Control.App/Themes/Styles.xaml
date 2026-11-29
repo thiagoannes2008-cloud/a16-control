@@ -1,0 +1,187 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                    xmlns:vm="clr-namespace:A16Control.App.ViewModels"
+                    xmlns:c="clr-namespace:A16Control.App.Controls">
+
+    <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    <c:HasTextConverter x:Key="HasText" />
+    <c:HasTextConverter x:Key="HasTextVis" ToVisibility="True" />
+    <c:InverseBoolConverter x:Key="InverseBool" />
+    <c:InverseBoolConverter x:Key="InverseBoolVis" ToVisibility="True" />
+    <c:HzLabelConverter x:Key="HzLabel" />
+    <c:PercentToWidthConverter x:Key="PercentToWidth" />
+
+    <!-- Botón "tarjeta" seleccionable: el DataContext es un OptionItem con IsSelected -->
+    <Style x:Key="SelectButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="14,12" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border x:Name="Bd" CornerRadius="8" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" />
+                        <Border x:Name="Sel" CornerRadius="8" BorderThickness="2" Opacity="0"
+                                BorderBrush="{DynamicResource AccentFillColorDefaultBrush}">
+                            <Border.Background>
+                                <SolidColorBrush Color="{DynamicResource SystemAccentColor}" Opacity="0.12" />
+                            </Border.Background>
+                        </Border>
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardBackgroundFillColorSecondaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource FocusStrokeColorOuterBrush}" />
+                            <Setter TargetName="Bd" Property="BorderThickness" Value="2" />
+                        </Trigger>
+                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                            <Setter TargetName="Sel" Property="Opacity" Value="1" />
+                        </DataTrigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Tarjeta de modo de rendimiento -->
+    <DataTemplate x:Key="ModeCard" DataType="{x:Type vm:ModeOption}">
+        <Button Style="{StaticResource SelectButton}" Command="{Binding SelectCommand}" Margin="0,0,8,8" MinHeight="118"
+                AutomationProperties.Name="{Binding Title}" ToolTip="{Binding Subtitle}">
+            <StackPanel>
+                <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="24" HorizontalAlignment="Left" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,2" />
+                <TextBlock Text="{Binding Subtitle}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <TextBlock Text="{Binding Detail}" FontSize="11.5" Margin="0,6,0,0" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+            </StackPanel>
+        </Button>
+    </DataTemplate>
+
+    <!-- Píldora de modo (icono + nombre) para el inicio y la bandeja -->
+    <DataTemplate x:Key="ModePill">
+        <Button Style="{StaticResource SelectButton}" Command="{Binding SelectCommand}" Margin="0,0,6,6" Padding="8,10"
+                AutomationProperties.Name="{Binding Title}" ToolTip="{Binding Subtitle}">
+            <StackPanel HorizontalAlignment="Center">
+                <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="20" HorizontalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0" />
+            </StackPanel>
+        </Button>
+    </DataTemplate>
+
+    <!-- Píldora compacta (porcentajes, Hz) -->
+    <DataTemplate x:Key="PillOption">
+        <Button Style="{StaticResource SelectButton}" Command="{Binding SelectCommand}" Margin="0,0,8,8" Padding="14,8" MinWidth="84"
+                AutomationProperties.Name="{Binding Title}">
+            <StackPanel HorizontalAlignment="Center">
+                <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock Text="{Binding Subtitle}" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Subtitle}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </Button>
+    </DataTemplate>
+
+    <!-- Opción con icono (fuente de color del teclado) -->
+    <DataTemplate x:Key="IconOption">
+        <Button Style="{StaticResource SelectButton}" Command="{Binding SelectCommand}" Margin="0,0,8,8" Padding="12,10"
+                AutomationProperties.Name="{Binding Title}">
+            <StackPanel Orientation="Horizontal">
+                <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="20" Margin="0,0,10,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                <StackPanel>
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Subtitle}" FontSize="11.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </StackPanel>
+        </Button>
+    </DataTemplate>
+
+    <!-- Efecto del teclado -->
+    <DataTemplate x:Key="EffectTile">
+        <Button Style="{StaticResource SelectButton}" Command="{Binding SelectCommand}" Margin="0,0,8,8" Padding="8,10" Width="112" Height="76"
+                AutomationProperties.Name="{Binding Title}">
+            <StackPanel HorizontalAlignment="Center">
+                <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Text="{Binding Title}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,0" />
+            </StackPanel>
+        </Button>
+    </DataTemplate>
+
+    <!-- Muestra de color -->
+    <DataTemplate x:Key="Swatch">
+        <Button Command="{Binding PickCommand}" Width="34" Height="34" Margin="0,0,8,8" Cursor="Hand"
+                AutomationProperties.Name="{Binding Hex}" ToolTip="{Binding Hex}" FocusVisualStyle="{x:Null}">
+            <Button.Template>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Ellipse x:Name="Ring" Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="2" Opacity="0" />
+                        <Ellipse Margin="4" Fill="{Binding Brush}" Stroke="#33000000" StrokeThickness="1" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                            <Setter TargetName="Ring" Property="Opacity" Value="1" />
+                        </DataTrigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Ring" Property="Opacity" Value="0.5" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Ring" Property="Opacity" Value="1" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Button.Template>
+        </Button>
+    </DataTemplate>
+
+    <!-- Paneles que se reparten en filas -->
+    <ItemsPanelTemplate x:Key="WrapPanelTemplate">
+        <WrapPanel />
+    </ItemsPanelTemplate>
+
+    <Style x:Key="SectionTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,22,0,10" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="Hint" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    </Style>
+
+    <Style x:Key="PageTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="28" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,0,0,4" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <!-- Contenedor estándar de página -->
+    <Style x:Key="PageScroll" TargetType="ScrollViewer">
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="Padding" Value="28,8,28,28" />
+    </Style>
+</ResourceDictionary>

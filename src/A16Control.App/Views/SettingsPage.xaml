@@ -1,0 +1,82 @@
+<Page x:Class="A16Control.App.Views.SettingsPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+      Title="Ajustes">
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource PageTitle}" Text="Ajustes" />
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Apariencia y avisos" />
+            <ui:CardControl Header="Tema" Icon="{ui:SymbolIcon DarkTheme24}">
+                <ComboBox Width="180" SelectedValue="{Binding Theme}" SelectedValuePath="Tag" AutomationProperties.Name="Tema">
+                    <ComboBoxItem Content="Como Windows" Tag="System" />
+                    <ComboBoxItem Content="Oscuro" Tag="Dark" />
+                    <ComboBoxItem Content="Claro" Tag="Light" />
+                </ComboBox>
+            </ui:CardControl>
+            <ui:CardControl Margin="0,4,0,0" Icon="{ui:SymbolIcon Alert24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Avisar al enchufar y desenchufar" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Muestra qué modo se ha puesto y qué ha pasado con la gráfica" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch IsChecked="{Binding Notify}" AutomationProperties.Name="Avisos" />
+            </ui:CardControl>
+            <ui:CardControl Margin="0,4,0,0" Icon="{ui:SymbolIcon Window24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Aviso en pantalla (OSD)" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Un aviso discreto abajo en el centro, como el del volumen. Si lo desactivas, se usan notificaciones de Windows." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch IsChecked="{Binding Osd}" AutomationProperties.Name="Aviso en pantalla" />
+            </ui:CardControl>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Atajos de teclado" />
+            <ui:Card Padding="16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="140" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition />
+                        <RowDefinition />
+                        <RowDefinition />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Ctrl + Alt + M" FontWeight="SemiBold" Margin="0,4" />
+                    <TextBlock Grid.Column="1" Text="Siguiente modo de rendimiento" Margin="0,4" />
+                    <TextBlock Grid.Row="1" Text="Ctrl + Alt + G" FontWeight="SemiBold" Margin="0,4" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="Encender o apagar la gráfica NVIDIA" Margin="0,4" />
+                    <TextBlock Grid.Row="2" Text="Ctrl + Alt + K" FontWeight="SemiBold" Margin="0,4" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="Encender o apagar la luz del teclado" Margin="0,4" />
+                </Grid>
+            </ui:Card>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Copia de seguridad" />
+            <StackPanel Orientation="Horizontal">
+                <ui:Button Content="Exportar ajustes…" Icon="{ui:SymbolIcon ArrowUpload24}" Command="{Binding ExportSettingsCommand}" />
+                <ui:Button Margin="8,0,0,0" Content="Importar ajustes…" Icon="{ui:SymbolIcon ArrowDownload24}" Command="{Binding ImportSettingsCommand}" />
+            </StackPanel>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Si algo falla" />
+            <StackPanel Orientation="Horizontal">
+                <ui:Button Content="Diagnóstico" Icon="{ui:SymbolIcon Bug24}" Command="{Binding ShowDiagnosticsCommand}" />
+                <ui:Button Margin="8,0,0,0" Content="Abrir carpeta del registro" Icon="{ui:SymbolIcon OpenFolder24}" Command="{Binding OpenLogFolderCommand}" />
+            </StackPanel>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Acerca de" />
+            <ui:Card Padding="16">
+                <StackPanel>
+                    <TextBlock FontWeight="SemiBold" Text="{Binding Version, StringFormat=A16 Control {0}}" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                               Text="Proyecto no oficial, sin relación con GIGABYTE. Usa las mismas órdenes de la BIOS que GIGABYTE Control Center, pero úsalo bajo tu responsabilidad. Probado en el GIGABYTE GAMING A16 3WH." />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="{Binding ModelText, StringFormat=Este equipo: {0}}" />
+                </StackPanel>
+            </ui:Card>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

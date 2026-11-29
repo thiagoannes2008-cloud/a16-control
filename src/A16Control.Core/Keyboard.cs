@@ -142,6 +142,24 @@ public sealed class KeyboardService(IKeyboardDevice dev)
         return ParseColor(stops[^1].color);
     }
 
+    /// <summary>Paleta de fábrica del controlador (FusionLightService.SetZoneColorsGen2 de GCC).</summary>
+    public static readonly string[] FactoryPalette = ["#FF0000", "#00FF00", "#FFFF00", "#0000FF", "#FFA500", "#800080", "#FFFFFF"];
+
+    /// <summary>Efectos que usan varios colores de la paleta: no se les puede cambiar la posición 1.</summary>
+    public static bool IsMultiColor(KbEffect e) => e is KbEffect.Ola or KbEffect.MarquesinaArcoiris or KbEffect.Neon;
+
+    /// <summary>Convierte lo que tiene el teclado en configuración (primer arranque: no pisar la luz del usuario).</summary>
+    public static void Adopt(KeyboardSettings s, KbState st)
+    {
+        if (Enum.IsDefined(typeof(KbEffect), st.Type)) s.Effect = (KbEffect)st.Type;
+        s.Brightness = Math.Clamp(st.Brightness * 2, 0, 100);
+        s.Speed = Math.Clamp((11 - Math.Clamp((int)st.Speed, 1, 11)) * 10, 0, 100);
+        s.Direction = st.Direction;
+        if (st.Color is >= 1 and <= 7) s.Color = FactoryPalette[st.Color - 1];
+        s.Source = KbSource.Efecto;
+        s.Known = true;
+    }
+
     public static (byte r, byte g, byte b) CpuTempColor(int celsius) =>
         Gradient(celsius, (45, "#1E64FF"), (60, "#00D27A"), (75, "#FFC800"), (90, "#FF1E1E"));
 
@@ -169,6 +187,7 @@ public sealed class KeyboardService(IKeyboardDevice dev)
     public bool Apply(KeyboardSettings s, bool ac, Perf mode, int? cpuTemp, int battery, bool force = false)
     {
         var (effect, color, bright, speed, dir, save) = Resolve(s, ac, mode, cpuTemp, battery);
+        if (IsMultiColor(effect)) color = ParseColor(FactoryPalette[CustomSlot - 1]);   // devolver el rojo de fábrica a la ola/arcoíris
         bool ok = true;
         if (force || lastPalette != color)
         {

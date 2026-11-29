@@ -61,8 +61,10 @@ public sealed class KeyboardSettings
     public byte Direction { get; set; } = 1;     // 1-4 según efecto
     public KbSource Source { get; set; } = KbSource.Efecto;
     public bool OffOnBattery { get; set; }
-    public int BatteryBrightness { get; set; } = 40;
+    public int BatteryBrightness { get; set; } = 100;
     public bool AutoOff { get; set; }            // apagado tras inactividad (firmware)
+    /// <summary>false = todavía no se ha leído la luz que tenía el teclado (primer arranque).</summary>
+    public bool Known { get; set; }
     public Dictionary<Perf, string> ModeColors { get; set; } = new()
     {
         [Perf.Silencioso] = "#2E7DFF",

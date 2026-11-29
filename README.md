@@ -1,57 +1,76 @@
 # A16 Control
 
-Sustituto ligero de GIGABYTE Control Center para el **GIGABYTE GAMING A16 3WH** (SKU GA63WH).
-Es un solo `.exe` de 70 KB, vive en la bandeja del sistema y no necesita instalar nada.
+**Alternativa ligera y no oficial a GIGABYTE Control Center** para el portátil **GIGABYTE GAMING A16 (3WH / 3VH / 3TH)**.
+Controla la gráfica NVIDIA, los modos de rendimiento, la iluminación del teclado, la batería y la pantalla desde una app
+rápida de Windows 11 que vive en la bandeja del sistema.
 
-![Panel](captura.png)
+> 🇬🇧 *Unofficial, lightweight replacement for GIGABYTE Control Center on the GIGABYTE GAMING A16 laptop:
+> real dGPU power-off (auto on battery), performance modes, keyboard RGB (ITE 8291), charge limit, refresh rate.
+> Spanish UI. See [docs/wmi.md](docs/wmi.md) and [docs/teclado.md](docs/teclado.md) for the reverse-engineered protocols.*
 
-## Qué hace
+![Inicio](docs/img/inicio.png)
 
-- **Gráfica NVIDIA con un clic**: la apaga de verdad (desaparece de Windows y deja de gastar) o la enciende.
-- **Automática**: al desenchufar, la apaga; al enchufar, la enciende. Si algún programa la está usando,
-  no lo cierra: espera a que la suelte y entonces la apaga.
-- **Modos de rendimiento** (Silencioso, Equilibrado, Gaming y Turbo), con un modo para cuando está enchufado y otro para la batería.
-  Cada modo ajusta los ventiladores, los vatios de la CPU (los mismos que usa GCC para este modelo) y el modo de energía de Windows.
-- **Límite de carga** de la batería: 60, 70, 80, 90 o 100 %.
-- Temperaturas de la CPU y la GPU, RPM de los ventiladores y consumo de la batería.
-- Diagnóstico con todos los valores de la BIOS y el cambio de MUX (híbrido o solo dGPU, con reinicio).
+## Funciones
 
-El icono de la bandeja es **verde** con la gráfica encendida y **gris** con ella apagada. La letra indica el modo (S, E, G o T).
-Clic izquierdo: abre el panel. Clic derecho: menú rápido.
-
-## Uso
-
-1. Ejecuta `dist\A16Control.exe` y acepta el aviso de administrador (hace falta para hablar con la BIOS).
-2. Si GCC está abierto, el panel lo avisa: «Cerrarlo y quitarlo del inicio» desactiva su tarea de arranque, sin borrar nada.
-3. Activa «Arrancar con Windows». Se crea una tarea programada que la abre ya elevada, sin aviso de UAC,
-   y que funciona también con batería.
-
-Configuración y registro: `%APPDATA%\A16Control\` (`config.ini`, `registro.txt`).
-`A16Control.exe --diag` guarda un informe en `diagnostico.txt`.
-
-## Cómo funciona
-
-Usa la interfaz WMI de la BIOS (`root\WMI`, clases `GB_WMIACPI_Get` y `GB_WMIACPI_Set`) con las mismas llamadas y valores que GCC 26.x:
-
-| Función | Llamadas |
+| | |
 |---|---|
-| Apagar la dGPU | desactiva `ACPI\NVDA0820\NPCF`, `SetNvPowerConfig(3)` y `pnputil /scan-devices` |
-| Encender la dGPU | `SetNvPowerConfig(4)`, `pnputil /scan-devices` y reactiva NPCF |
-| MUX | `SetPEG2orSG2`: 0 = híbrido, 1 = solo dGPU |
-| Ventiladores | `SetFixedFanStatus`, `SetStepFanStatus`, `SetAutoFanStatus`, `SetNvThermalTarget`, `SetFixedFanSpeed`, `SetGPUFanDuty`, `SetFanModeNotify` |
-| CPU (mW) | `SetApuParameter1/2/3` = fPPT / sPPT / SPL, según el perfil GA63VH |
-| Carga | `SetChargePolicy(0)` = normal; `SetChargePolicy(4)` + `SetChargeStop(n)` = límite al n % |
+| **Gráfica NVIDIA** | Apagado real de la RTX con un clic: desaparece de Windows y deja de gastar. **Automática**: se apaga al desenchufar y se enciende al enchufar. Si un programa la está usando, nunca lo cierra sin preguntar. Cambio de MUX (híbrido / solo dGPU). |
+| **Rendimiento** | Silencioso, Equilibrado, Gaming y Turbo, con un modo para enchufado y otro para batería. Cada modo ajusta los ventiladores, los vatios de la CPU (los de fábrica de GCC) y el modo de energía de Windows. |
+| **Teclado** | 13 efectos de hardware (estático, respiración, ola, neón, arcoíris, onda, lluvia…), cualquier color RGB, brillo, velocidad, dirección y perfiles guardados. Además, el color puede ir **según el modo**, **la temperatura de la CPU** o **la batería**. Puede apagarse al desenchufar. |
+| **Batería** | Límite de carga (60–100 %), salud, capacidad y ciclos. |
+| **Pantalla** | 165 Hz enchufado y 60 Hz con batería, automático. |
+| **Sistema** | Fn Lock, bloqueo de la tecla Windows, LEDs, animación de arranque, carga USB en suspensión… (solo los que la BIOS admite). |
+| **Extras** | Panel rápido en la bandeja, aviso en pantalla al cambiar, atajos globales (`Ctrl+Alt+M/G/K`), gráficas de temperatura y consumo, exportar e importar ajustes, diagnóstico. |
 
-Vatios de la CPU por modo (fPPT/sPPT/SPL; con la dGPU encendida, entre paréntesis):
+<p>
+  <img src="docs/img/teclado.png" width="49%" alt="Teclado" />
+  <img src="docs/img/rendimiento.png" width="49%" alt="Rendimiento" />
+</p>
+<p>
+  <img src="docs/img/grafica.png" width="49%" alt="Gráfica" />
+  <img src="docs/img/bandeja.png" width="25%" alt="Panel de la bandeja" />
+</p>
 
-- Silencioso: 65/65/20 (65/45/20); con batería, 30/30/15.
-- Equilibrado: 80/65/25; con batería, 54/54/20.
-- Gaming y Turbo: 80/80/25 (80/65/25).
+## Instalación
+
+1. Descarga `A16Control.exe` de la [última versión](../../releases/latest). Es un solo archivo y no hace falta instalar nada.
+2. Ábrelo y acepta el aviso de administrador (lo necesita para hablar con la BIOS).
+3. Si GIGABYTE Control Center está abierto, pulsa **Desactivar GCC** para que no se pisen los ajustes. No se borra nada.
+4. En **Sistema**, activa **Arrancar con Windows**: se abre en la bandeja sin aviso de UAC y también funciona con batería.
+
+Configuración y registro: `%APPDATA%\A16Control\` (`settings.json`, `registro.txt`).
+
+## Preguntas frecuentes
+
+**¿Es seguro?** Usa exactamente las mismas órdenes de la BIOS que GIGABYTE Control Center 26.x, sacadas de su propio código,
+con los mismos valores para este modelo. Los vatios de la CPU solo se aplican si el SKU es `GA63*` (perfil verificado). Aun así, úsalo bajo tu responsabilidad.
+
+**¿Funciona en otros portátiles de Gigabyte?** Probablemente en parte (AORUS y AERO usan la misma interfaz WMI), pero solo está probado en el A16 3WH.
+En otros modelos no se tocan los vatios de la CPU. Si lo pruebas, abre un *issue* con el informe de **Ajustes › Diagnóstico**.
+
+**El teclado no cambia de color.** Desactiva *Configuración › Personalización › Iluminación dinámica › Usar Iluminación dinámica en mis dispositivos*.
+
+**¿Por qué no deja apagar la gráfica?** Puede ser que haya un monitor conectado a un puerto que va por la NVIDIA, que esté en modo «solo dGPU» o que un programa la esté usando (la página **Gráfica** dice cuál).
 
 ## Compilar
 
+Requisitos: Windows 10/11 x64 y el [SDK de .NET 10](https://dotnet.microsoft.com/download).
+
 ```powershell
-.\build.ps1
+.\build.ps1          # tests + dist\A16Control.exe
+.\build.ps1 -Shots   # además regenera las capturas
 ```
 
-Usa el `csc.exe` de .NET Framework 4, que ya viene con Windows.
+| Carpeta | Contenido |
+|---|---|
+| `src/A16Control.Core` | Hardware: WMI de la BIOS, GPU, modos, batería, teclado ITE, pantalla, lógica de la app (sin UI) |
+| `src/A16Control.App` | Interfaz WPF con [WPF-UI](https://github.com/lepoco/wpfui) |
+| `tests/A16Control.Tests` | Tests con una BIOS, un sistema y un teclado simulados |
+| `docs/` | Protocolos documentados: [WMI de la BIOS](docs/wmi.md) y [teclado ITE](docs/teclado.md) |
+| `legacy/v1` | Primera versión (WinForms, .NET Framework) |
+| `tools/ildump` | Desensamblador de IL que se usó para estudiar GCC |
+
+## Aviso legal
+
+Proyecto **no oficial**, sin ninguna relación con GIGABYTE Technology. «GIGABYTE», «AORUS» y «GIGABYTE Control Center» son marcas de sus propietarios.
+No se incluye ni se redistribuye código ni archivos de GIGABYTE. Se distribuye bajo licencia [MIT](LICENSE) **sin garantía**.

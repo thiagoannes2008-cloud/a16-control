@@ -1,5 +1,25 @@
 # A16 Control v2: plan de trabajo
 
+## Estado a 29/11/2026
+
+**Hecho (v2.0.0):**
+- Preparación (§1).
+- Núcleo con 41 tests (§2).
+- Teclado (§3): efectos, color RGB, brillo, velocidad, dirección, perfiles, color por modo, temperatura o batería, apagado con batería y por inactividad, adopción de la luz actual en el primer arranque.
+- Interfaz WPF-UI con las 8 páginas y el panel de la bandeja (§6).
+- De la paridad con GCC (§4): batería (salud y ciclos), refresco automático, Fn Lock, tecla Windows, LEDs, animación de arranque, carga USB y procesos que usan la dGPU.
+- Mejoras (§5): OSD, atajos globales, gráficas de 5 minutos y exportar/importar.
+- README, `docs/wmi.md`, `docs/teclado.md`, licencia MIT, CHANGELOG y GitHub Actions (§8).
+
+**Pendiente:**
+- [ ] Probar en el portátil real con permisos de administrador (lista de `docs/pruebas.md`, por escribir).
+- [ ] Confirmar con el teclado delante que `0x14` (color de la paleta) cambia el color como se espera.
+- [ ] Curva de ventilador personalizada con editor gráfico y velocidad fija (§4).
+- [ ] Perfiles por aplicación (Turbo al abrir un juego), comprobar actualizaciones en GitHub y asistente de primer arranque (§5).
+- [ ] Inglés (`.resx`).
+- [ ] `gh auth login` (Thiago), crear el repo y publicar la release `v2.0.0`.
+- [ ] Macros y teclas programables (`MacroCenter`): al final, es grande.
+
 Objetivo: sustituir por completo a GIGABYTE Control Center (GCC) en el **GAMING A16 3WH** (SKU `GA63WH`, BIOS FB07),
 con todo lo que hacía GCC, mejor interfaz, iluminación del teclado y publicación en GitHub.
 

@@ -81,6 +81,12 @@ public sealed class AppController : IDisposable
         Log.W($"Equipo: {model.Model} · SKU {model.Sku} · BIOS {model.Bios}");
         bool ok = wmi.Available();
         bool kbOk = ite?.Open() ?? false;
+        if (kbOk && !Settings.Keyboard.Known && kb!.Read() is { } current)
+        {
+            KeyboardService.Adopt(Settings.Keyboard, current);
+            Settings.Save();
+            Log.W($"Luz del teclado adoptada: {Settings.Keyboard.Effect}, brillo {Settings.Keyboard.Brightness} %");
+        }
         Update(s => s with { Model = model, WmiOk = ok, KeyboardOk = kbOk, KeyboardFirmware = ite?.Firmware, GpuOn = sys.GpuPresent() });
         if (!ok)
         {

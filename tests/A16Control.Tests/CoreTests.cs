@@ -313,6 +313,28 @@ public class KeyboardTests
     }
 
     [Fact]
+    public void PrimerArranque_AdoptaLaLuzActual()
+    {
+        // Lectura real del A16: ola, velocidad 6, brillo 50, color 1, dirección 0
+        var s = new KeyboardSettings();
+        KeyboardService.Adopt(s, new KbState(0, 3, 6, 50, 1, 0));
+        Assert.Equal(KbEffect.Ola, s.Effect);
+        Assert.Equal(100, s.Brightness);
+        Assert.Equal(6, KeyboardService.SpeedByte(s.Speed));
+        Assert.Equal("#FF0000", s.Color);
+        Assert.True(s.Known);
+    }
+
+    [Fact]
+    public void EfectosMulticolor_NoPisanLaPaleta()
+    {
+        var dev = new FakeKeyboard();
+        var s = new KeyboardSettings { Effect = KbEffect.Ola, Color = "#00FF88" };
+        new KeyboardService(dev).Apply(s, true, Perf.Equilibrado, null, 80);
+        Assert.Equal("palette 1 255 0 0", dev.Calls[0]);   // rojo de fábrica, no el color elegido
+    }
+
+    [Fact]
     public void ColorPorTemperatura()
     {
         Assert.Equal(KeyboardService.ParseColor("#1E64FF"), KeyboardService.CpuTempColor(30));

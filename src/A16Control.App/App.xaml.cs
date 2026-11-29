@@ -1,13 +1,292 @@
-﻿using System.Configuration;
-using System.Data;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using A16Control.App.Services;
+using A16Control.App.ViewModels;
+using A16Control.App.Views;
+using A16Control.Core;
+using Keys = System.Windows.Forms.Keys;
 
 namespace A16Control.App;
 
-/// <summary>
-/// Interaction logic for App.xaml
-/// </summary>
 public partial class App : Application
 {
-}
+    public static MainViewModel VM { get; private set; } = null!;
 
+    AppController? controller;
+    TrayService? tray;
+    MessageWindow? messages;
+    TrayFlyout? flyout;
+    Mutex? mutex;
+    readonly DispatcherTimer fast = new() { Interval = TimeSpan.FromSeconds(2) };
+    readonly DispatcherTimer slow = new() { Interval = TimeSpan.FromSeconds(20) };
+    readonly DispatcherTimer powerDebounce = new() { Interval = TimeSpan.FromMilliseconds(1500) };
+
+    MainWindow MainWin => (MainWindow)(MainWindow ??= new MainWindow());
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        string[] args = e.Args;
+        Log.Init();
+        DispatcherUnhandledException += (_, ex) => { Log.W("Excepción UI: " + ex.Exception); ex.Handled = true; };
+        AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log.W("Excepción: " + ex.ExceptionObject);
+
+        int ri = Array.IndexOf(args, "--render");
+        if (ri >= 0 && ri + 1 < args.Length)
+        {
+            await RenderScreenshots(args[ri + 1]);
+            Shutdown();
+            return;
+        }
+
+        bool hidden = args.Contains("--hidden");
+        if (!SystemInfo.IsAdmin() && !args.Contains("--noelevate"))
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(Environment.ProcessPath!, string.Join(" ", args)) { Verb = "runas", UseShellExecute = true });
+            }
+            catch (Win32Exception)
+            {
+                System.Windows.MessageBox.Show("A16 Control necesita permisos de administrador para hablar con la BIOS del portátil.", "A16 Control");
+            }
+            Shutdown();
+            return;
+        }
+
+        mutex = new Mutex(true, "A16Control.v2", out bool created);
+        if (!created)
+        {
+            Native.PostMessage((IntPtr)0xFFFF, Native.ShowMessage, IntPtr.Zero, IntPtr.Zero);
+            Shutdown();
+            return;
+        }
+        CloseV1();
+
+        var settings = AppSettings.Load();
+        ThemeHelper.Apply(settings.Theme);
+        controller = new AppController(settings, args.Contains("--dry-run") ? new GbWmi { DryRun = true } : null);
+        VM = new MainViewModel(controller);
+        Log.W($"Inicio v{VM.Version}{(hidden ? " (oculto)" : "")} · admin={SystemInfo.IsAdmin()}");
+
+        controller.AskKillGpuApps = procs => Dispatcher.InvokeAsync(() => Dialogs.Confirm("Apagar gráfica NVIDIA",
+                "Estos programas están usando la gráfica NVIDIA:\n\n" + string.Join("\n", procs.Select(p => "  • " + p.Name)) +
+                "\n\nPara apagarla hay que cerrarlos (perderás lo que no hayas guardado en ellos). ¿Los cierro y apago la gráfica?",
+                "Cerrar y apagar")).Task.Unwrap().GetAwaiter().GetResult();
+        controller.Notification += (title, text) => Dispatcher.BeginInvoke(() =>
+        {
+            if (settings.Osd) OsdWindow.Show(title, text);
+            else tray?.Balloon(title, text);
+        });
+
+        tray = new TrayService(VM);
+        tray.LeftClick += ToggleFlyout;
+        tray.OpenRequested += ShowMain;
+        tray.ExitRequested += ExitApp;
+
+        messages = new MessageWindow();
+        messages.ShowRequested += ShowMain;
+        RegisterHotkeys();
+
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        powerDebounce.Tick += (_, _) => { powerDebounce.Stop(); controller.PowerSourceChanged(); };
+        fast.Tick += (_, _) => controller.RequestSensors();
+        slow.Tick += (_, _) =>
+        {
+            controller.SlowTick();
+            if (!fast.IsEnabled && settings.Keyboard.Source == KbSource.TemperaturaCpu) controller.RequestSensors();
+        };
+        slow.Start();
+
+        if (!hidden || !settings.FirstRunDone) ShowMain();
+        await controller.InitializeAsync();
+        VM.RefreshStartup();
+        controller.RequestSensors();
+        if (!settings.FirstRunDone)
+        {
+            settings.FirstRunDone = true;
+            settings.Save();
+        }
+    }
+
+    /// <summary>Cierra la v1 (WinForms) si sigue abierta: usaban el mismo hardware.</summary>
+    static void CloseV1()
+    {
+        if (!Mutex.TryOpenExisting("A16Control.Instance", out var m)) return;
+        m.Dispose();
+        int self = Environment.ProcessId;
+        foreach (var p in Process.GetProcessesByName("A16Control"))
+        {
+            if (p.Id == self) continue;
+            try { p.Kill(); Log.W("Cerrada la versión 1 (pid " + p.Id + ")"); } catch { }
+        }
+    }
+
+    void RegisterHotkeys()
+    {
+        if (messages == null || controller == null) return;
+        messages.RegisterCtrlAlt(1, Keys.M, () =>
+        {
+            var m = controller.CycleMode();
+            OsdWindow.Show("Modo " + MainViewModel.ModeNames[(int)m], VM.OnAC ? "Enchufado" : "Con batería");
+        });
+        messages.RegisterCtrlAlt(2, Keys.G, () =>
+        {
+            if (!VM.GpuSwitchEnabled) return;
+            OsdWindow.Show(VM.GpuOn ? "Apagando la gráfica…" : "Encendiendo la gráfica…", "NVIDIA RTX");
+            VM.GpuOn = !VM.GpuOn;
+        });
+        messages.RegisterCtrlAlt(3, Keys.K, () =>
+        {
+            if (VM.KbBrightness > 0) { lastKbBrightness = VM.KbBrightness; VM.KbBrightness = 0; }
+            else VM.KbBrightness = lastKbBrightness > 0 ? lastKbBrightness : 100;
+            OsdWindow.Show(VM.KbBrightness > 0 ? "Luz del teclado encendida" : "Luz del teclado apagada", "");
+        });
+    }
+
+    int lastKbBrightness = 100;
+
+    void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.StatusChange)
+            Dispatcher.BeginInvoke(() => { powerDebounce.Stop(); powerDebounce.Start(); });
+        else if (e.Mode == PowerModes.Resume)
+            Dispatcher.BeginInvoke(async () =>
+            {
+                await Task.Delay(4000);   // la BIOS y el teclado tardan en volver
+                controller?.PowerSourceChanged(resumed: true);
+            });
+    }
+
+    // ------------------------------------------------------------------ ventanas
+    void ShowMain()
+    {
+        flyout?.Hide();
+        MainWin.ShowAndFocus();
+        fast.Start();
+        controller?.RequestSensors();
+        MainWin.IsVisibleChanged -= MainVisibilityChanged;
+        MainWin.IsVisibleChanged += MainVisibilityChanged;
+    }
+
+    void MainVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e) => UpdateFastTimer();
+
+    void UpdateFastTimer()
+    {
+        bool any = (MainWindow?.IsVisible ?? false) || (flyout?.IsVisible ?? false);
+        if (any) { if (!fast.IsEnabled) { fast.Start(); controller?.RequestSensors(); } }
+        else fast.Stop();
+    }
+
+    void ToggleFlyout()
+    {
+        flyout ??= CreateFlyout();
+        if (flyout.IsVisible) { flyout.Hide(); return; }
+        if ((DateTime.Now - flyout.HiddenAt).TotalMilliseconds < 300) return;   // el clic en el icono ya lo ha cerrado
+        flyout.ShowNearTray();
+        UpdateFastTimer();
+    }
+
+    TrayFlyout CreateFlyout()
+    {
+        var f = new TrayFlyout();
+        f.OpenMainRequested += ShowMain;
+        f.IsVisibleChanged += (_, _) => UpdateFastTimer();
+        return f;
+    }
+
+    void ExitApp()
+    {
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        tray?.Dispose();
+        messages?.Dispose();
+        controller?.Dispose();
+        if (MainWindow is MainWindow mw) mw.AllowClose = true;
+        Shutdown();
+    }
+
+    // ------------------------------------------------------------------ capturas para el README
+    async Task RenderScreenshots(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        var settings = new AppSettings { Theme = "Dark" };
+        settings.Keyboard.Effect = KbEffect.Respiracion;
+        settings.Keyboard.Color = "#00C8FF";
+        settings.Keyboard.Presets.Add(new KeyboardPreset { Name = "Clase", Effect = KbEffect.Estatico, Color = "#FFFFFF", Brightness = 40, Speed = 50 });
+        settings.Keyboard.Presets.Add(new KeyboardPreset { Name = "Gaming", Effect = KbEffect.Ola, Color = "#FF1E3C", Brightness = 100, Speed = 70 });
+        ThemeHelper.Apply("Dark");
+        controller = new AppController(settings, new NullWmi(), new NullSys(), keyboard: false);
+        VM = new MainViewModel(controller);
+        bool battery = Environment.GetCommandLineArgs().Contains("--battery");
+        VM.LoadDemo(battery);
+
+        var w = new MainWindow { WindowBackdropType = Wpf.Ui.Controls.WindowBackdropType.None, Left = -20000, Top = 0, Width = 1180, Height = 800, ShowActivated = false };
+        w.Background = (Brush)FindResource("ApplicationBackgroundBrush");
+        w.Show();
+        var pages = new (Type, string)[]
+        {
+            (typeof(HomePage), "inicio"), (typeof(PerformancePage), "rendimiento"), (typeof(GpuPage), "grafica"), (typeof(KeyboardPage), "teclado"),
+            (typeof(BatteryPage), "bateria"), (typeof(DisplayPage), "pantalla"), (typeof(SystemPage), "sistema"), (typeof(SettingsPage), "ajustes"),
+        };
+        foreach (var (type, name) in pages)
+        {
+            w.Navigate(type);
+            await Task.Delay(700);
+            Save(w, Path.Combine(dir, $"{name}{(battery ? "-bateria" : "")}.png"));
+        }
+        var fl = new TrayFlyout { WindowBackdropType = Wpf.Ui.Controls.WindowBackdropType.None, Left = -20000, Top = 0, ShowActivated = false };
+        fl.Background = (Brush)FindResource("ApplicationBackgroundBrush");
+        fl.Show();
+        await Task.Delay(500);
+        Save(fl, Path.Combine(dir, $"bandeja{(battery ? "-bateria" : "")}.png"));
+        fl.Close();
+        w.AllowClose = true;
+        w.Close();
+    }
+
+    static void Save(Window w, string path)
+    {
+        var root = (FrameworkElement)w.Content;
+        double scale = VisualTreeHelper.GetDpi(root).DpiScaleX;
+        var bmp = new RenderTargetBitmap((int)(root.ActualWidth * scale), (int)(root.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        // VisualBrush evita que RenderTargetBitmap desplace el contenido según su margen dentro de la ventana
+        var bounds = new Rect(0, 0, root.ActualWidth + root.Margin.Left + root.Margin.Right, root.ActualHeight + root.Margin.Top + root.Margin.Bottom);
+        bmp = new RenderTargetBitmap((int)(bounds.Width * scale), (int)(bounds.Height * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            dc.DrawRectangle(w.Background, null, bounds);
+            dc.DrawRectangle(new VisualBrush(root) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top },
+                null, new Rect(root.Margin.Left, root.Margin.Top, root.ActualWidth, root.ActualHeight));
+        }
+        bmp.Render(dv);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(path);
+        enc.Save(fs);
+    }
+
+    sealed class NullWmi : IGbWmi
+    {
+        public bool Available() => false;
+        public int? Get(string method, bool quiet = true) => null;
+        public bool Set(string method, long value) => false;
+    }
+
+    sealed class NullSys : ISystemOps
+    {
+        public bool GpuPresent() => true;
+        public string? NpcfId() => null;
+        public void Pnp(string args) { }
+        public bool NvidiaDrivesDisplay(out string? which) { which = null; return false; }
+        public List<GpuProc> GpuProcesses() => [];
+        public bool Kill(int pid) => false;
+        public void Sleep(int ms) { }
+    }
+}

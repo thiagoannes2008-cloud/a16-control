@@ -1,0 +1,50 @@
+<Page x:Class="A16Control.App.Views.PerformancePage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      Title="Rendimiento">
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource PageTitle}" Text="Rendimiento" />
+            <TextBlock Style="{StaticResource Hint}"
+                       Text="Cada modo ajusta los ventiladores, los vatios de la CPU y el modo de energía de Windows. Se guarda un modo para cuando está enchufado y otro para la batería, y cambia solo al enchufar o desenchufar." />
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Enchufado" />
+            <ItemsControl ItemsSource="{Binding ModesAC}" ItemTemplate="{StaticResource ModeCard}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="4" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Con batería" />
+            <ItemsControl ItemsSource="{Binding ModesDC}" ItemTemplate="{StaticResource ModeCard}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="4" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <TextBlock Style="{StaticResource Hint}" Text="Gaming y Turbo solo funcionan enchufado (igual que en GCC): la batería no puede dar tanta potencia." />
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Ahora mismo" />
+            <ui:Card Padding="16">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="{Binding ActiveModeIcon}" FontSize="26" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                        <TextBlock Text="{Binding ActiveModeText}" FontSize="20" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding PowerText}" Margin="12,0,0,0" Style="{StaticResource Hint}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Margin="0,8,0,0" Style="{StaticResource Hint}" Text="{Binding CpuWattsText}" />
+                </StackPanel>
+            </ui:Card>
+
+            <ui:CardControl Margin="0,8,0,0" Header="Cambiar también el modo de energía de Windows" Icon="{ui:SymbolIcon FlashSettings24}">
+                <ui:ToggleSwitch IsChecked="{Binding SyncWindowsPower}" AutomationProperties.Name="Sincronizar modo de energía de Windows" />
+            </ui:CardControl>
+            <TextBlock Margin="0,6,0,0" Style="{StaticResource Hint}"
+                       Text="Silencioso → «Mejor eficiencia energética», Equilibrado → «Equilibrado», Gaming y Turbo → «Mejor rendimiento»." />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

@@ -1,0 +1,51 @@
+<Page x:Class="A16Control.App.Views.SystemPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      Title="Sistema">
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource PageTitle}" Text="Sistema" />
+            <TextBlock Style="{StaticResource Hint}" Text="Ajustes de la BIOS del portátil. Solo aparecen los que tu modelo admite." />
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Teclado y luces" />
+            <ItemsControl ItemsSource="{Binding BiosToggles}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <ui:CardControl Margin="0,0,0,4">
+                            <ui:CardControl.Header>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                    <TextBlock Style="{StaticResource Hint}" Text="{Binding Description}" />
+                                </StackPanel>
+                            </ui:CardControl.Header>
+                            <ui:ToggleSwitch IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Title}" />
+                        </ui:CardControl>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Inicio" />
+            <ui:CardControl Icon="{ui:SymbolIcon Power24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Arrancar con Windows" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Se abre en la bandeja al iniciar sesión, sin aviso de administrador, también con batería" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch IsChecked="{Binding StartupEnabled}" AutomationProperties.Name="Arrancar con Windows" />
+            </ui:CardControl>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="GIGABYTE Control Center" />
+            <ui:CardControl Icon="{ui:SymbolIcon AppsAddIn24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="{Binding GccText}" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Si sigue abierto puede pisar los ajustes. Desactivarlo no borra nada: basta con abrirlo para volver." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:Button Content="Desactivar GCC" Command="{Binding DisableGccCommand}" IsEnabled="{Binding GccRunning}" />
+            </ui:CardControl>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

@@ -1,0 +1,201 @@
+<Page x:Class="A16Control.App.Views.KeyboardPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:c="clr-namespace:A16Control.App.Controls"
+      Title="Teclado">
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource PageTitle}" Text="Iluminación del teclado" />
+            <TextBlock Style="{StaticResource Hint}" Text="{Binding KeyboardInfo}" />
+
+            <ui:InfoBar Margin="0,12,0,0" Title="Teclado no encontrado" Severity="Warning" IsClosable="False"
+                        Message="No se ha encontrado el controlador de iluminación (USB 0414:8105). Prueba a reconectar."
+                        IsOpen="{Binding KeyboardOk, Converter={StaticResource InverseBool}}" />
+
+            <!-- Vista previa -->
+            <Grid Margin="0,16,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="300" />
+                </Grid.ColumnDefinitions>
+                <ui:Card Padding="18">
+                    <c:KeyboardPreview Height="190" Light="{Binding KbPreviewBrush}" Intensity="{Binding KbPreviewOpacity}" />
+                </ui:Card>
+                <ui:Card Grid.Column="1" Margin="12,0,0,0" Padding="18" VerticalContentAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="Brillo" FontWeight="SemiBold" />
+                        <DockPanel Margin="0,6,0,0">
+                            <TextBlock DockPanel.Dock="Right" Width="42" TextAlignment="Right" Text="{Binding KbBrightness, StringFormat={}{0} %}" VerticalAlignment="Center" />
+                            <Slider Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" Value="{Binding KbBrightness}" IsSnapToTickEnabled="True" TickFrequency="2"
+                                    AutomationProperties.Name="Brillo del teclado" />
+                        </DockPanel>
+                        <StackPanel Visibility="{Binding KbShowsSpeed, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Velocidad" FontWeight="SemiBold" Margin="0,14,0,0" />
+                            <Slider Margin="0,6,0,0" Minimum="0" Maximum="100" Value="{Binding KbSpeed}" IsSnapToTickEnabled="True" TickFrequency="10"
+                                    AutomationProperties.Name="Velocidad del efecto" />
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding KbShowsDirection, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Dirección" FontWeight="SemiBold" Margin="0,14,0,0" />
+                            <ComboBox Margin="0,6,0,0" ItemsSource="{Binding Directions}" SelectedIndex="{Binding KbDirection}" AutomationProperties.Name="Dirección del efecto" />
+                        </StackPanel>
+                        <ui:Button Margin="0,16,0,0" Content="Apagar la luz" Icon="{ui:SymbolIcon LightbulbFilament24}" Command="{Binding KeyboardOffCommand}" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                </ui:Card>
+            </Grid>
+
+            <!-- Qué decide el color -->
+            <TextBlock Style="{StaticResource SectionTitle}" Text="¿Qué decide el color?" />
+            <ItemsControl ItemsSource="{Binding SourceOptions}" ItemTemplate="{StaticResource IconOption}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="4" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+
+            <!-- Efecto + color -->
+            <StackPanel Visibility="{Binding KbShowsEffect, Converter={StaticResource BoolToVis}}">
+                <TextBlock Style="{StaticResource SectionTitle}" Text="Efecto" />
+                <ItemsControl ItemsSource="{Binding EffectOptions}" ItemTemplate="{StaticResource EffectTile}" ItemsPanel="{StaticResource WrapPanelTemplate}" />
+                <TextBlock Style="{StaticResource Hint}" Text="Los efectos se guardan en el propio teclado: siguen funcionando aunque cierres la app." />
+
+                <StackPanel Visibility="{Binding KbShowsColor, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Color" />
+                    <ui:Card Padding="18">
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding Swatches}" ItemTemplate="{StaticResource Swatch}" ItemsPanel="{StaticResource WrapPanelTemplate}" />
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="120" />
+                                </Grid.ColumnDefinitions>
+                                <Grid VerticalAlignment="Center">
+                                    <Border Height="10" CornerRadius="5" Margin="8,0">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                                <GradientStop Color="#FF0000" Offset="0" />
+                                                <GradientStop Color="#FFFF00" Offset="0.1667" />
+                                                <GradientStop Color="#00FF00" Offset="0.3333" />
+                                                <GradientStop Color="#00FFFF" Offset="0.5" />
+                                                <GradientStop Color="#0000FF" Offset="0.6667" />
+                                                <GradientStop Color="#FF00FF" Offset="0.8333" />
+                                                <GradientStop Color="#FF0000" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <Slider Minimum="0" Maximum="359" Value="{Binding KbHue}" AutomationProperties.Name="Tono del color" Opacity="0.95" />
+                                </Grid>
+                                <Border Grid.Column="1" Width="34" Height="34" CornerRadius="17" Margin="12,0" Background="{Binding KbBrush}"
+                                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1" />
+                                <ui:TextBox Grid.Column="2" Text="{Binding KbColor, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="#RRGGBB"
+                                            AutomationProperties.Name="Color en hexadecimal" />
+                            </Grid>
+                        </StackPanel>
+                    </ui:Card>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Colores por modo -->
+            <StackPanel Visibility="{Binding KbShowsModeColors, Converter={StaticResource BoolToVis}}">
+                <TextBlock Style="{StaticResource SectionTitle}" Text="Color de cada modo" />
+                <ItemsControl ItemsSource="{Binding ModeColors}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="4" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <ui:Card Margin="0,0,8,0" Padding="14">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="22" Height="22" CornerRadius="11" Background="{Binding Brush}" BorderBrush="#33000000" BorderThickness="1" />
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <ui:TextBox Margin="0,10,0,0" Text="{Binding Hex, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{Binding Title}" />
+                                </StackPanel>
+                            </ui:Card>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Margin="0,6,0,0" Style="{StaticResource Hint}" Text="Al cambiar de modo (o al enchufar y desenchufar) el teclado cambia de color. Usa el efecto Estático o Respiración." />
+            </StackPanel>
+
+            <!-- Batería -->
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Con batería" />
+            <ui:CardControl Icon="{ui:SymbolIcon BatterySaver24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Apagar la luz al desenchufar" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Se vuelve a encender sola al enchufar" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch IsChecked="{Binding KbOffOnBattery}" AutomationProperties.Name="Apagar luz con batería" />
+            </ui:CardControl>
+            <ui:CardControl Margin="0,4,0,0" Icon="{ui:SymbolIcon BrightnessLow24}"
+                            IsEnabled="{Binding KbOffOnBattery, Converter={StaticResource InverseBool}}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Brillo máximo con batería" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding KbBatteryBrightness, StringFormat=Hasta el {0} %}" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <Slider Width="220" Minimum="0" Maximum="100" Value="{Binding KbBatteryBrightness}" IsSnapToTickEnabled="True" TickFrequency="5"
+                        AutomationProperties.Name="Brillo máximo con batería" />
+            </ui:CardControl>
+            <ui:CardControl Margin="0,4,0,0" Icon="{ui:SymbolIcon Timer24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Apagar la luz tras un rato sin escribir" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Lo gestiona el propio teclado; se enciende al pulsar una tecla" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch IsChecked="{Binding KbAutoOff}" AutomationProperties.Name="Apagado automático de la luz" />
+            </ui:CardControl>
+
+            <!-- Perfiles -->
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Mis perfiles" />
+            <ui:Card Padding="16">
+                <StackPanel>
+                    <DockPanel>
+                        <ui:Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Guardar actual" Icon="{ui:SymbolIcon Save24}" Appearance="Primary"
+                                   Command="{Binding SavePresetCommand}" />
+                        <ui:TextBox Text="{Binding NewPresetName, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Nombre del perfil (p. ej. Clase, Gaming, Noche)" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Presets}" Margin="0,10,0,0" ItemsPanel="{StaticResource WrapPanelTemplate}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Margin="0,0,8,8" Padding="12,8" CornerRadius="8" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="18" Height="18" CornerRadius="9" Background="{Binding Brush}" VerticalAlignment="Center" />
+                                        <StackPanel Margin="10,0">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+                                        <ui:Button Content="Aplicar" Command="{Binding Apply}" Padding="10,4" />
+                                        <ui:Button Margin="4,0,0,0" Icon="{ui:SymbolIcon Delete24}" Command="{Binding Delete}" Padding="6,4" Appearance="Transparent"
+                                                   ToolTip="Borrar perfil" AutomationProperties.Name="Borrar perfil" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ui:Card>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Si el teclado no hace caso" />
+            <ui:Card Padding="16">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Hint}"
+                               Text="Windows también puede controlar la luz desde Configuración › Personalización › Iluminación dinámica. Si la tienes activada, desactiva «Usar Iluminación dinámica en mis dispositivos» para que no pise estos ajustes." />
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <ui:Button Content="Abrir Iluminación dinámica" Icon="{ui:SymbolIcon Open24}" Click="OpenDynamicLighting" />
+                        <ui:Button Margin="8,0,0,0" Content="Reconectar teclado" Icon="{ui:SymbolIcon ArrowSync24}" Command="{Binding ReconnectKeyboardCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </ui:Card>
+        </StackPanel>
+    </ScrollViewer>
+</Page>
