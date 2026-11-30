@@ -522,7 +522,9 @@ public sealed partial class MainViewModel : ObservableObject
     async Task ShowDiagnostics()
     {
         string text = await Controller.DiagnosticsAsync();
-        new Views.DiagnosticsWindow(text, Mux) { Owner = Application.Current.MainWindow }.ShowDialog();
+        var diag = new Views.DiagnosticsWindow(text, Mux);
+        if (App.MainShell is { IsVisible: true } owner) diag.Owner = owner;
+        diag.ShowDialog();
     }
 
     [RelayCommand]

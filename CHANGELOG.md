@@ -1,5 +1,10 @@
 # Cambios
 
+## 2.1.2
+
+- La ventana vuelve a abrirse al hacer doble clic cuando la app ya estaba en la bandeja (arrancada con Windows). Si la primera ventana creada era el aviso en pantalla o el panel de la bandeja, WPF la tomaba como principal y la app no conseguía mostrar la ventana grande.
+- Si la app ya está abierta, el doble clic la muestra al momento sin pedir permisos de administrador.
+
 ## 2.1.1
 
 - Las RPM de los ventiladores vuelven a verse: en el A16 3WH la BIOS las da tal cual y la app les daba la vuelta a los bytes, con lo que salían como «—».

@@ -27,7 +27,26 @@ public partial class App : Application
     readonly DispatcherTimer slow = new() { Interval = TimeSpan.FromSeconds(20) };
     readonly DispatcherTimer powerDebounce = new() { Interval = TimeSpan.FromMilliseconds(1500) };
 
-    MainWindow MainWin => (MainWindow)(MainWindow ??= new MainWindow());
+    MainWindow? mainWin;
+
+    /// <summary>
+    /// Ventana principal. No usar Application.MainWindow: WPF asigna ahí la PRIMERA ventana creada, que al arrancar
+    /// oculto con Windows puede ser el aviso en pantalla o el panel de la bandeja (y la conversión fallaba en silencio).
+    /// </summary>
+    MainWindow MainWin
+    {
+        get
+        {
+            if (mainWin == null)
+            {
+                mainWin = new MainWindow();
+                MainWindow = mainWin;
+            }
+            return mainWin;
+        }
+    }
+
+    public static Window? MainShell => (Current as App)?.mainWin;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -36,6 +55,28 @@ public partial class App : Application
         Log.Init();
         DispatcherUnhandledException += (_, ex) => { Log.W("Excepción UI: " + ex.Exception); ex.Handled = true; };
         AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log.W("Excepción: " + ex.ExceptionObject);
+
+        // Autoprueba: reproduce el arranque oculto en el que la primera ventana creada es el aviso en pantalla
+        int si = Array.IndexOf(args, "--selftest-show");
+        if (si >= 0 && si + 1 < args.Length)
+        {
+            string result;
+            try
+            {
+                OsdWindow.Show("Prueba", "");
+                string before = MainWindow?.GetType().Name ?? "ninguna";
+                File.WriteAllText(args[si + 1] + ".antes", $"Tras el aviso, WPF tomaba como principal: {before}");
+                MainWin.Left = -20000;
+                MainWin.ShowAndFocus();
+                await Task.Delay(500);
+                result = $"OK: ventana principal visible={MainWin.IsVisible}; Application.MainWindow es {MainWindow?.GetType().Name}";
+            }
+            catch (Exception ex) { result = "FALLO: " + ex.GetType().Name + ": " + ex.Message; }
+            File.WriteAllText(args[si + 1], result);
+            if (mainWin != null) mainWin.AllowClose = true;
+            Shutdown();
+            return;
+        }
 
         int ri = Array.IndexOf(args, "--render");
         if (ri >= 0 && ri + 1 < args.Length)
@@ -46,6 +87,16 @@ public partial class App : Application
         }
 
         bool hidden = args.Contains("--hidden");
+
+        // ¿Ya hay una copia abierta? Se comprueba ANTES de pedir administrador: así el doble clic
+        // simplemente la muestra, sin aviso de UAC.
+        if (AnotherInstanceRunning())
+        {
+            if (!hidden) SignalShow();
+            Shutdown();
+            return;
+        }
+
         if (!SystemInfo.IsAdmin() && !args.Contains("--noelevate"))
         {
             try
@@ -60,10 +111,10 @@ public partial class App : Application
             return;
         }
 
-        mutex = new Mutex(true, "A16Control.v2", out bool created);
+        mutex = new Mutex(true, MutexName, out bool created);
         if (!created)
         {
-            Native.PostMessage((IntPtr)0xFFFF, Native.ShowMessage, IntPtr.Zero, IntPtr.Zero);
+            SignalShow();
             Shutdown();
             return;
         }
@@ -113,6 +164,28 @@ public partial class App : Application
             settings.FirstRunDone = true;
             settings.Save();
         }
+    }
+
+    const string MutexName = "A16Control.v2";
+
+    /// <summary>La copia abierta suele estar elevada: si no se puede abrir su mutex por permisos, también existe.</summary>
+    static bool AnotherInstanceRunning()
+    {
+        try
+        {
+            if (Mutex.TryOpenExisting(MutexName, out var m)) { m.Dispose(); return true; }
+            return false;
+        }
+        catch (UnauthorizedAccessException) { return true; }
+    }
+
+    /// <summary>Pide a la copia abierta que muestre su ventana (directo a su ventana de mensajes y, por si acaso, a todas).</summary>
+    static void SignalShow()
+    {
+        Native.AllowSetForegroundWindow(-1);   // ASFW_ANY: dejar que la otra copia se ponga delante
+        IntPtr target = Native.FindWindow(null, "A16ControlMessages");
+        if (target != IntPtr.Zero) Native.PostMessage(target, Native.ShowMessage, IntPtr.Zero, IntPtr.Zero);
+        else Native.PostMessage((IntPtr)0xFFFF, Native.ShowMessage, IntPtr.Zero, IntPtr.Zero);
     }
 
     /// <summary>Cierra la v1 (WinForms) si sigue abierta: usaban el mismo hardware.</summary>
@@ -179,7 +252,7 @@ public partial class App : Application
 
     void UpdateFastTimer()
     {
-        bool any = (MainWindow?.IsVisible ?? false) || (flyout?.IsVisible ?? false);
+        bool any = (mainWin?.IsVisible ?? false) || (flyout?.IsVisible ?? false);
         if (any) { if (!fast.IsEnabled) { fast.Start(); controller?.RequestSensors(); } }
         else fast.Stop();
     }
@@ -207,7 +280,7 @@ public partial class App : Application
         tray?.Dispose();
         messages?.Dispose();
         controller?.Dispose();
-        if (MainWindow is MainWindow mw) mw.AllowClose = true;
+        if (mainWin != null) mainWin.AllowClose = true;
         Shutdown();
     }
 

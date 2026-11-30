@@ -11,7 +11,7 @@
     <RootNamespace>A16Control.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>2.1.1</Version>
+    <Version>2.1.2</Version>
     <Product>A16 Control</Product>
     <Description>Control para el GIGABYTE GAMING A16 (alternativa no oficial a GIGABYTE Control Center)</Description>
     <Platforms>x64</Platforms>
