@@ -361,6 +361,9 @@ public sealed partial class MainViewModel : ObservableObject
                 RefreshOptions.Add(new IntOption(r, $"{r} Hz", hz => _ = SetRefreshNow(hz)));
                 RefreshChoices.Add(r);
             }
+            // Al vaciar la lista los ComboBox pierden la selección: volver a mostrar la guardada
+            OnPropertyChanged(nameof(RefreshAC));
+            OnPropertyChanged(nameof(RefreshDC));
         }
     }
 
@@ -528,10 +531,12 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    void ExportSettings()
+    async Task ExportSettings()
     {
         var dlg = new Microsoft.Win32.SaveFileDialog { FileName = "A16Control-ajustes.json", Filter = "Ajustes (*.json)|*.json" };
-        if (dlg.ShowDialog() == true) File.WriteAllText(dlg.FileName, Controller.Settings.Export());
+        if (dlg.ShowDialog() != true) return;
+        try { File.WriteAllText(dlg.FileName, Controller.Settings.Export()); }
+        catch (Exception e) { await Dialogs.Info("Exportar ajustes", "No he podido guardar el archivo:\n" + e.Message); }
     }
 
     [RelayCommand]
@@ -539,13 +544,26 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Ajustes (*.json)|*.json" };
         if (dlg.ShowDialog() != true) return;
-        var imported = AppSettings.Import(File.ReadAllText(dlg.FileName));
+        string json;
+        try { json = File.ReadAllText(dlg.FileName); }
+        catch (Exception e) { await Dialogs.Info("Importar ajustes", "No he podido leer el archivo:\n" + e.Message); return; }
+        var imported = AppSettings.Import(json);
         if (imported == null) { await Dialogs.Info("Importar ajustes", "El archivo no es válido."); return; }
         var s = Controller.Settings;
         s.ModeAC = imported.ModeAC; s.ModeDC = imported.ModeDC; s.GpuAuto = imported.GpuAuto; s.ChargeStop = imported.ChargeStop;
         s.SyncWindowsPower = imported.SyncWindowsPower; s.Notify = imported.Notify; s.Osd = imported.Osd; s.Keyboard = imported.Keyboard;
         s.RefreshAuto = imported.RefreshAuto; s.RefreshAC = imported.RefreshAC; s.RefreshDC = imported.RefreshDC; s.ChargeKnown = true;
+        // Los perfiles personalizados también van en el archivo exportado: antes se perdían al importar
+        if (imported.CustomProfiles.Count > 0)
+        {
+            s.CustomProfiles = imported.CustomProfiles;
+            s.ActiveCustomId = imported.ActiveCustomId;
+        }
+        if (s.ModeAC == Perf.Personalizado && s.CustomProfiles.Count == 0) s.ModeAC = Perf.Equilibrado;
+        s.Theme = imported.Theme;
+        ThemeHelper.Apply(s.Theme);
         s.Save();
+        SelectedProfile = null;
         LoadFromSettings();
         Controller.SetChargeLimit(s.ChargeStop);
         Controller.SetMode(OnAC, OnAC ? s.ModeAC : s.ModeDC);

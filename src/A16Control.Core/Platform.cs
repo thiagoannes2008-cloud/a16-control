@@ -106,7 +106,7 @@ public sealed class WindowsSystemOps : ISystemOps
             int pid = int.Parse(m.Groups[1].Value);
             if (pid <= 4 || pid == self || list.Any(x => x.Pid == pid)) continue;
             string name;
-            try { name = Process.GetProcessById(pid).ProcessName; }
+            try { using var proc = Process.GetProcessById(pid); name = proc.ProcessName; }
             catch { continue; }
             if (Critical.Contains(name)) continue;
             list.Add(new GpuProc(pid, name));
@@ -116,7 +116,7 @@ public sealed class WindowsSystemOps : ISystemOps
 
     public bool Kill(int pid)
     {
-        try { Process.GetProcessById(pid).Kill(); Log.W($"Cerrado proceso {pid}"); return true; }
+        try { using var p = Process.GetProcessById(pid); p.Kill(); Log.W($"Cerrado proceso {pid}"); return true; }
         catch (Exception e) { Log.W($"No se pudo cerrar {pid}: {e.Message}"); return false; }
     }
 
@@ -183,7 +183,13 @@ public static class StartupTask
         if (Proc.Run(Proc.System32("schtasks.exe"), $"/Query /TN \"{TaskName}\" /XML", 8000, out string xml) != 0) return false;
         var m = System.Text.RegularExpressions.Regex.Match(xml, "<Command>(.*?)</Command>");
         string cmd = m.Success ? System.Net.WebUtility.HtmlDecode(m.Groups[1].Value).Trim('"') : "";
-        return string.Equals(Path.GetFullPath(cmd), Path.GetFullPath(exePath), StringComparison.OrdinalIgnoreCase);
+        if (cmd.Length == 0 || exePath.Length == 0) return false;
+        try
+        {
+            // Path.GetFullPath lanza con rutas vacías o con caracteres no válidos (p. ej. una tarea editada a mano)
+            return string.Equals(Path.GetFullPath(Environment.ExpandEnvironmentVariables(cmd)), Path.GetFullPath(exePath), StringComparison.OrdinalIgnoreCase);
+        }
+        catch { return false; }
     }
 
     public static bool Set(bool on, string exePath, out string? error)
@@ -266,11 +272,14 @@ public static class Gcc
         sb.AppendLine(rc == 0 ? "Inicio automático de GCC desactivado." : "No se pudo desactivar la tarea «GCC»: " + o.Trim());
         foreach (var p in Process.GetProcesses())
         {
-            string? path = null;
-            try { path = p.MainModule?.FileName; } catch { }
-            if (path == null || !path.Contains(Folder, StringComparison.OrdinalIgnoreCase)) continue;
-            if (p.ProcessName.Equals("GprocSrvc", StringComparison.OrdinalIgnoreCase)) continue;
-            try { p.Kill(); sb.AppendLine($"Cerrado {p.ProcessName}."); } catch { }
+            using (p)
+            {
+                string? path = null;
+                try { path = p.MainModule?.FileName; } catch { }
+                if (path == null || !path.Contains(Folder, StringComparison.OrdinalIgnoreCase)) continue;
+                if (p.ProcessName.Equals("GprocSrvc", StringComparison.OrdinalIgnoreCase)) continue;
+                try { p.Kill(); sb.AppendLine($"Cerrado {p.ProcessName}."); } catch { }
+            }
         }
         Log.W(sb.ToString().Trim());
         return sb.ToString().Trim();

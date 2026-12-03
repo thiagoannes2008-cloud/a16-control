@@ -165,20 +165,28 @@ public sealed class AppSettings
         catch (Exception e)
         {
             Log.W("No se pudo leer settings.json: " + e.Message);
+            // Guardar una copia antes de que el primer Save() lo sobrescriba con los valores por defecto
+            try { if (File.Exists(FilePath)) File.Copy(FilePath, FilePath + ".corrupto", overwrite: true); } catch { }
             return new();
         }
     }
 
+    static readonly object SaveGate = new();
+
+    /// <summary>Se llama desde la interfaz y desde el hilo del hardware: el bloqueo evita pisarse el .tmp.</summary>
     public void Save()
     {
-        try
+        lock (SaveGate)
         {
-            Directory.CreateDirectory(Log.Dir);
-            string tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
-            File.Move(tmp, FilePath, overwrite: true);
+            try
+            {
+                Directory.CreateDirectory(Log.Dir);
+                string tmp = FilePath + ".tmp";
+                File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
+                File.Move(tmp, FilePath, overwrite: true);
+            }
+            catch (Exception e) { Log.W("No se pudo guardar settings.json: " + e.Message); }
         }
-        catch (Exception e) { Log.W("No se pudo guardar settings.json: " + e.Message); }
     }
 
     public string Export() => JsonSerializer.Serialize(this, Json);
@@ -194,9 +202,19 @@ public sealed class AppSettings
         if (s.ModeDC is Perf.Gaming or Perf.Turbo or Perf.Personalizado) s.ModeDC = Perf.Equilibrado;
         if (!Enum.IsDefined(s.ModeAC)) s.ModeAC = Perf.Equilibrado;
         s.CustomProfiles ??= new();
-        foreach (var p in s.CustomProfiles) SafeLimits.Sanitize(p, gpuOn: false);
+        s.CustomProfiles.RemoveAll(p => p == null);
+        foreach (var p in s.CustomProfiles)
+        {
+            if (string.IsNullOrEmpty(p.Id)) p.Id = Guid.NewGuid().ToString("N");
+            SafeLimits.Sanitize(p, gpuOn: false);
+        }
         s.ChargeStop = Math.Clamp(s.ChargeStop, 50, 100);
+        s.Theme ??= "System";
         s.Keyboard ??= new();
+        s.Keyboard.ModeColors ??= new KeyboardSettings().ModeColors;
+        s.Keyboard.Presets ??= new();
+        s.Keyboard.Presets.RemoveAll(p => p == null);
+        s.Keyboard.Color ??= "#FFFFFF";
         s.Keyboard.Brightness = Math.Clamp(s.Keyboard.Brightness, 0, 100);
         s.Keyboard.Speed = Math.Clamp(s.Keyboard.Speed, 0, 100);
         s.Keyboard.BatteryBrightness = Math.Clamp(s.Keyboard.BatteryBrightness, 0, 100);

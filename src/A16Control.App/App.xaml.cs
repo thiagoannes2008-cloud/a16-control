@@ -196,8 +196,11 @@ public partial class App : Application
         int self = Environment.ProcessId;
         foreach (var p in Process.GetProcessesByName("A16Control"))
         {
-            if (p.Id == self) continue;
-            try { p.Kill(); Log.W("Cerrada la versión 1 (pid " + p.Id + ")"); } catch { }
+            using (p)
+            {
+                if (p.Id == self) continue;
+                try { p.Kill(); Log.W("Cerrada la versión 1 (pid " + p.Id + ")"); } catch { }
+            }
         }
     }
 
@@ -276,12 +279,32 @@ public partial class App : Application
 
     void ExitApp()
     {
-        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
-        tray?.Dispose();
-        messages?.Dispose();
-        controller?.Dispose();
+        Cleanup();
         if (mainWin != null) mainWin.AllowClose = true;
         Shutdown();
+    }
+
+    bool cleaned;
+
+    /// <summary>Libera la bandeja, los atajos y el hilo del hardware. También al cerrar sesión o apagar Windows,
+    /// que cierran la app sin pasar por «Salir» (y dejaban el icono fantasma y los temporizadores vivos).</summary>
+    void Cleanup()
+    {
+        if (cleaned) return;
+        cleaned = true;
+        fast.Stop();
+        slow.Stop();
+        powerDebounce.Stop();
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        try { tray?.Dispose(); } catch (Exception ex) { Log.W("Cerrar bandeja: " + ex.Message); }
+        try { messages?.Dispose(); } catch (Exception ex) { Log.W("Cerrar atajos: " + ex.Message); }
+        controller?.Dispose();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        Cleanup();
+        base.OnExit(e);
     }
 
     // ------------------------------------------------------------------ capturas para el README

@@ -1,5 +1,18 @@
 # Cambios
 
+## 2.2.0
+
+- **Logo nuevo**: un ventilador metálico con anillo RGB, renderizado en Blender (`tools/logo`). Se ve en el `.exe`, en la barra de título y en el README.
+- Al importar ajustes se recuperan también los perfiles personalizados y el tema (antes se perdían).
+- Si `settings.json` está dañado se guarda una copia (`settings.json.corrupto`) antes de volver a los valores por defecto. Ajustes con campos vacíos o perfiles sin identificador ya no tumban la app.
+- Al cerrar sesión o apagar Windows la app libera la bandeja, los atajos y los temporizadores (antes podía quedar un icono fantasma).
+- Si falla el arranque del hardware, la interfaz enseña el error en vez de quedarse en «Comprobando…».
+- El interruptor de la gráfica vuelve a su sitio cuando no se puede cambiar (modo solo dGPU u operación en curso).
+- El teclado reintenta el color o el efecto si el envío anterior falló.
+- Exportar e importar ajustes avisan si no se puede escribir o leer el archivo.
+- La frecuencia de refresco guardada se vuelve a mostrar tras recargar la lista de frecuencias.
+- Arreglos menores de hilos (ajustes guardados desde dos hilos a la vez, perfiles editados mientras se aplicaban) y de procesos que no se liberaban.
+
 ## 2.1.2
 
 - La ventana vuelve a abrirse al hacer doble clic cuando la app ya estaba en la bandeja (arrancada con Windows). Si la primera ventana creada era el aviso en pantalla o el panel de la bandeja, WPF la tomaba como principal y la app no conseguía mostrar la ventana grande.

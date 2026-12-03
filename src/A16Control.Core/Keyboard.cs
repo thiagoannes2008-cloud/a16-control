@@ -191,14 +191,16 @@ public sealed class KeyboardService(IKeyboardDevice dev)
         bool ok = true;
         if (force || lastPalette != color)
         {
-            ok &= dev.SetPalette(CustomSlot, color.r, color.g, color.b);
-            lastPalette = color;
+            // Solo se recuerda lo que el teclado ha aceptado: si falla, se reintenta en la próxima llamada
+            bool palOk = dev.SetPalette(CustomSlot, color.r, color.g, color.b);
+            lastPalette = palOk ? color : null;
+            ok &= palOk;
         }
         var packet = new[] { (byte)effect, speed, bright, CustomSlot, dir, (byte)(save ? 1 : 0) };
         if (!force && lastSent != null && lastSent.SequenceEqual(packet)) return ok;
-        ok &= dev.SetEffect((byte)effect, speed, bright, CustomSlot, dir, save);
-        lastSent = packet;
-        return ok;
+        bool fxOk = dev.SetEffect((byte)effect, speed, bright, CustomSlot, dir, save);
+        lastSent = fxOk ? packet : null;
+        return ok & fxOk;
     }
 
     public void ApplyAutoOff(bool on) => dev.SetAutoOff(on);

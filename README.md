@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/img/logo.png" width="160" alt="Logo de A16 Control"></p>
+
 # A16 Control
 
 **Alternativa ligera y no oficial a GIGABYTE Control Center** para el portátil **GIGABYTE GAMING A16 (3WH / 3VH / 3TH)**.

@@ -34,7 +34,8 @@ public sealed class AppController : IDisposable
     readonly GpuService gpu;
     readonly IteKeyboard? ite;
     readonly KeyboardService? kb;
-    readonly Dictionary<string, bool?> toggles = new();
+    // se escribe en el hilo del hardware y se lee desde la interfaz
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool?> toggles = new();
 
     AppState state = new();
     bool pendingAutoOff, autoOffNotified;
@@ -85,6 +86,17 @@ public sealed class AppController : IDisposable
     // ------------------------------------------------------------------ arranque
     public Task InitializeAsync() => hw.Run(() =>
     {
+        try { InitializeCore(); }
+        catch (Exception e)
+        {
+            // Que la interfaz no se quede para siempre en «Comprobando…»
+            Log.W("Error al arrancar: " + e);
+            Update(s => s with { Ready = true, GpuMessage = s.WmiOk ? s.GpuMessage : "Error al arrancar: " + e.Message });
+        }
+    });
+
+    void InitializeCore()
+    {
         var model = SystemInfo.ReadModel();
         Log.W($"Equipo: {model.Model} · SKU {model.Sku} · BIOS {model.Bios}");
         bool ok = wmi.Available();
@@ -119,7 +131,7 @@ public sealed class AppController : IDisposable
 
         ApplyPowerSourceCore(initial: true);
         Update(s => s with { Ready = true });
-    });
+    }
 
     // ------------------------------------------------------------------ corriente
     /// <summary>Llamar al cambiar entre enchufado y batería (o al volver de suspensión).</summary>
@@ -209,20 +221,25 @@ public sealed class AppController : IDisposable
 
     // ------------------------------------------------------------------ perfiles personalizados
     /// <summary>Guarda el perfil y, si está en uso, lo aplica ya. Devuelve el perfil tal como queda tras los márgenes.</summary>
-    public Task<CustomProfile> SaveCustomProfileAsync(CustomProfile edited, bool use) => hw.Run(() =>
+    public Task<CustomProfile> SaveCustomProfileAsync(CustomProfile edited, bool use)
     {
+        // La lista de perfiles se toca en el hilo que llama (la interfaz), igual que al crear o borrar perfiles:
+        // así la interfaz nunca la recorre mientras el hilo del hardware la modifica.
         var p = SafeLimits.Sanitize(edited, gpuOn: false, state.GpuPower);
         int i = Settings.CustomProfiles.FindIndex(x => x.Id == p.Id);
         if (i >= 0) Settings.CustomProfiles[i] = p; else Settings.CustomProfiles.Add(p);
         if (use) { Settings.ActiveCustomId = p.Id; Settings.ModeAC = Perf.Personalizado; }
         Settings.Save();
-        if (state.WmiOk && state.OnAC && Settings.ModeAC == Perf.Personalizado && Settings.ActiveCustomId == p.Id)
+        return hw.Run(() =>
         {
-            ApplyPerfCore(true);
-            ApplyKeyboardCore(force: false);
-        }
-        return p;
-    });
+            if (state.WmiOk && state.OnAC && Settings.ModeAC == Perf.Personalizado && Settings.ActiveCustomId == p.Id)
+            {
+                ApplyPerfCore(true);
+                ApplyKeyboardCore(force: false);
+            }
+            return p;
+        });
+    }
 
     public void DeleteCustomProfile(string id)
     {
@@ -275,8 +292,9 @@ public sealed class AppController : IDisposable
     /// <summary>Encender o apagar la gráfica a mano. Devuelve un mensaje de error o null.</summary>
     public Task<string?> SetGpuAsync(bool on) => hw.Run(() =>
     {
-        if (!state.WmiOk || state.GpuBusy) return (string?)null;
-        if (state.Mux == 1) return "La gráfica está en modo «solo dGPU» (MUX). Para poder apagarla, pasa a modo híbrido y reinicia.";
+        // En los casos en que no se hace nada hay que reenviar el estado: el interruptor de la interfaz ya se movió
+        if (!state.WmiOk || state.GpuBusy) { Update(s => s); return (string?)null; }
+        if (state.Mux == 1) { Update(s => s); return "La gráfica está en modo «solo dGPU» (MUX). Para poder apagarla, pasa a modo híbrido y reinicia."; }
         string? error = on ? GpuOnCore(true) : GpuOffCore(true);
         ApplyPerfCore(state.OnAC);   // la CPU usa otros límites con y sin dGPU
         return error;
@@ -415,7 +433,7 @@ public sealed class AppController : IDisposable
     });
 
     // ------------------------------------------------------------------ sondeo
-    bool sensorPending;
+    volatile bool sensorPending;   // se lee en la interfaz y se borra en el hilo del hardware
 
     /// <summary>Lee sensores (llamar cada pocos segundos con la ventana abierta, o con el teclado según la temperatura).</summary>
     public void RequestSensors()
