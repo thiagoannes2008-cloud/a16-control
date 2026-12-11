@@ -45,6 +45,25 @@ public sealed class PercentToWidthConverter : IMultiValueConverter
     public object[] ConvertBack(object value, Type[] targetTypes, object? parameter, CultureInfo culture) => [];
 }
 
+/// <summary>Pinceles por defecto de las gráficas (aspecto oscuro); en uso real se sustituyen por los recursos del tema.</summary>
+static class ChartBrushes
+{
+    public static readonly Brush Label = Make(Color.FromArgb(150, 255, 255, 255));
+    public static readonly Brush Grid = Make(Color.FromArgb(28, 255, 255, 255));
+    public static readonly Brush PointFill = Make(Color.FromRgb(30, 32, 38));
+    public static readonly Brush Tooltip = Make(Color.FromArgb(230, 20, 22, 28));
+    public static readonly Brush Text = Make(Colors.White);
+    public static readonly Brush Amber = Make(Color.FromRgb(0xE8, 0xA3, 0x17));
+    public static readonly Brush AmberLine = Make(Color.FromArgb(170, 0xE8, 0xA3, 0x17));
+
+    static Brush Make(Color c)
+    {
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        return b;
+    }
+}
+
 /// <summary>Gráfica de línea minimalista (historial de temperatura o consumo).</summary>
 public sealed class SparkChart : FrameworkElement
 {
@@ -58,12 +77,31 @@ public sealed class SparkChart : FrameworkElement
         new FrameworkPropertyMetadata(double.NaN, FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty UnitProperty = DependencyProperty.Register(nameof(Unit), typeof(string), typeof(SparkChart),
         new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty LabelBrushProperty = DependencyProperty.Register(nameof(LabelBrush), typeof(Brush), typeof(SparkChart),
+        new FrameworkPropertyMetadata(ChartBrushes.Label, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty GridBrushProperty = DependencyProperty.Register(nameof(GridBrush), typeof(Brush), typeof(SparkChart),
+        new FrameworkPropertyMetadata(ChartBrushes.Grid, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty PointFillBrushProperty = DependencyProperty.Register(nameof(PointFillBrush), typeof(Brush), typeof(SparkChart),
+        new FrameworkPropertyMetadata(ChartBrushes.PointFill, FrameworkPropertyMetadataOptions.AffectsRender));
 
     public IEnumerable? Values { get => (IEnumerable?)GetValue(ValuesProperty); set => SetValue(ValuesProperty, value); }
     public Brush Stroke { get => (Brush)GetValue(StrokeProperty); set => SetValue(StrokeProperty, value); }
     public double Minimum { get => (double)GetValue(MinimumProperty); set => SetValue(MinimumProperty, value); }
     public double Maximum { get => (double)GetValue(MaximumProperty); set => SetValue(MaximumProperty, value); }
     public string Unit { get => (string)GetValue(UnitProperty); set => SetValue(UnitProperty, value); }
+    /// <summary>Color de las etiquetas (sigue al tema: TextFillColorSecondaryBrush).</summary>
+    public Brush LabelBrush { get => (Brush)GetValue(LabelBrushProperty); set => SetValue(LabelBrushProperty, value); }
+    /// <summary>Color de las líneas de rejilla (sigue al tema: ControlStrokeColorDefaultBrush).</summary>
+    public Brush GridBrush { get => (Brush)GetValue(GridBrushProperty); set => SetValue(GridBrushProperty, value); }
+    /// <summary>Color del anillo del último punto (sigue al tema: SolidBackgroundFillColorBaseBrush).</summary>
+    public Brush PointFillBrush { get => (Brush)GetValue(PointFillBrushProperty); set => SetValue(PointFillBrushProperty, value); }
+
+    public SparkChart()
+    {
+        SetResourceReference(LabelBrushProperty, "TextFillColorSecondaryBrush");
+        SetResourceReference(GridBrushProperty, "ControlStrokeColorDefaultBrush");
+        SetResourceReference(PointFillBrushProperty, "SolidBackgroundFillColorBaseBrush");
+    }
 
     void Hook(object? oldV, object? newV)
     {
@@ -78,8 +116,8 @@ public sealed class SparkChart : FrameworkElement
         double w = ActualWidth, h = ActualHeight;
         if (w < 10 || h < 10) return;
         var vals = Values?.Cast<double>().ToArray() ?? [];
-        var grid = new Pen(new SolidColorBrush(Color.FromArgb(28, 255, 255, 255)), 1);
-        grid.Freeze();
+        var grid = new Pen(GridBrush ?? ChartBrushes.Grid, 1);
+        if (grid.CanFreeze) grid.Freeze();
         for (int i = 1; i < 4; i++) dc.DrawLine(grid, new Point(0, h * i / 4), new Point(w, h * i / 4));
         if (vals.Length < 2) return;
 
@@ -109,13 +147,14 @@ public sealed class SparkChart : FrameworkElement
         fill.Freeze();
         dc.DrawGeometry(fill, null, area);
         var pen = new Pen(Stroke, 2) { LineJoin = PenLineJoin.Round };
-        pen.Freeze();
+        if (pen.CanFreeze) pen.Freeze();
         dc.DrawGeometry(null, pen, line);
+        // Punto final con un anillo del color de fondo para que destaque sobre la línea y el relleno
         var last = P(vals.Length - 1);
-        dc.DrawEllipse(Stroke, null, last, 3.5, 3.5);
+        dc.DrawEllipse(Stroke, new Pen(PointFillBrush ?? ChartBrushes.PointFill, 2), last, 4.5, 4.5);
 
         var tf = new Typeface("Segoe UI");
-        var txtBrush = new SolidColorBrush(Color.FromArgb(150, 255, 255, 255));
+        var txtBrush = LabelBrush ?? ChartBrushes.Label;
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var hi = new FormattedText($"{vals.Max():0}{Unit}", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, tf, 11, txtBrush, dpi);
         var lo = new FormattedText($"{vals.Min():0}{Unit}", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, tf, 11, txtBrush, dpi);
@@ -136,10 +175,30 @@ public sealed class FanCurveEditor : FrameworkElement
         new FrameworkPropertyMetadata(Brushes.DeepSkyBlue, FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty CurrentTempProperty = DependencyProperty.Register(nameof(CurrentTemp), typeof(double), typeof(FanCurveEditor),
         new FrameworkPropertyMetadata(double.NaN, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty LabelBrushProperty = DependencyProperty.Register(nameof(LabelBrush), typeof(Brush), typeof(FanCurveEditor),
+        new FrameworkPropertyMetadata(ChartBrushes.Label, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty GridBrushProperty = DependencyProperty.Register(nameof(GridBrush), typeof(Brush), typeof(FanCurveEditor),
+        new FrameworkPropertyMetadata(ChartBrushes.Grid, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty PointFillBrushProperty = DependencyProperty.Register(nameof(PointFillBrush), typeof(Brush), typeof(FanCurveEditor),
+        new FrameworkPropertyMetadata(ChartBrushes.PointFill, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty TooltipBrushProperty = DependencyProperty.Register(nameof(TooltipBrush), typeof(Brush), typeof(FanCurveEditor),
+        new FrameworkPropertyMetadata(ChartBrushes.Tooltip, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty TextBrushProperty = DependencyProperty.Register(nameof(TextBrush), typeof(Brush), typeof(FanCurveEditor),
+        new FrameworkPropertyMetadata(ChartBrushes.Text, FrameworkPropertyMetadataOptions.AffectsRender));
 
     public IList<A16Control.Core.FanPoint>? Points { get => (IList<A16Control.Core.FanPoint>?)GetValue(PointsProperty); set => SetValue(PointsProperty, value); }
     public Brush Accent { get => (Brush)GetValue(AccentProperty); set => SetValue(AccentProperty, value); }
     public double CurrentTemp { get => (double)GetValue(CurrentTempProperty); set => SetValue(CurrentTempProperty, value); }
+    /// <summary>Color de las etiquetas de los ejes (TextFillColorSecondaryBrush).</summary>
+    public Brush LabelBrush { get => (Brush)GetValue(LabelBrushProperty); set => SetValue(LabelBrushProperty, value); }
+    /// <summary>Color de la rejilla (ControlStrokeColorDefaultBrush).</summary>
+    public Brush GridBrush { get => (Brush)GetValue(GridBrushProperty); set => SetValue(GridBrushProperty, value); }
+    /// <summary>Relleno de los puntos no seleccionados (SolidBackgroundFillColorBaseBrush).</summary>
+    public Brush PointFillBrush { get => (Brush)GetValue(PointFillBrushProperty); set => SetValue(PointFillBrushProperty, value); }
+    /// <summary>Fondo de la etiqueta del punto (SolidBackgroundFillColorTertiaryBrush).</summary>
+    public Brush TooltipBrush { get => (Brush)GetValue(TooltipBrushProperty); set => SetValue(TooltipBrushProperty, value); }
+    /// <summary>Texto de la etiqueta del punto (TextFillColorPrimaryBrush).</summary>
+    public Brush TextBrush { get => (Brush)GetValue(TextBrushProperty); set => SetValue(TextBrushProperty, value); }
 
     public event EventHandler? Changed;
 
@@ -150,6 +209,11 @@ public sealed class FanCurveEditor : FrameworkElement
     {
         Focusable = true;
         Cursor = System.Windows.Input.Cursors.Arrow;
+        SetResourceReference(LabelBrushProperty, "TextFillColorSecondaryBrush");
+        SetResourceReference(GridBrushProperty, "ControlStrokeColorDefaultBrush");
+        SetResourceReference(PointFillBrushProperty, "SolidBackgroundFillColorBaseBrush");
+        SetResourceReference(TooltipBrushProperty, "SolidBackgroundFillColorTertiaryBrush");
+        SetResourceReference(TextBrushProperty, "TextFillColorPrimaryBrush");
     }
 
     Rect Plot => new(44, 12, Math.Max(10, ActualWidth - 58), Math.Max(10, ActualHeight - 42));
@@ -254,8 +318,9 @@ public sealed class FanCurveEditor : FrameworkElement
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, ActualWidth, ActualHeight));   // para recibir el ratón
         var tf = new Typeface("Segoe UI");
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        var label = new SolidColorBrush(Color.FromArgb(150, 255, 255, 255));
-        var grid = new Pen(new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)), 1);
+        var label = LabelBrush ?? ChartBrushes.Label;
+        var grid = new Pen(GridBrush ?? ChartBrushes.Grid, 1);
+        if (grid.CanFreeze) grid.Freeze();
 
         // zonas prohibidas: < 25 % y "caliente sin ventilar"
         var bad = new SolidColorBrush(Color.FromArgb(34, 255, 60, 60));
@@ -282,9 +347,11 @@ public sealed class FanCurveEditor : FrameworkElement
         if (!double.IsNaN(CurrentTemp) && CurrentTemp > TMin)
         {
             var c = ToScreen(Math.Min(CurrentTemp, TMax), 0);
-            var pen = new Pen(new SolidColorBrush(Color.FromArgb(120, 255, 200, 0)), 1.5) { DashStyle = DashStyles.Dash };
+            // ámbar #E8A317: legible tanto en tema claro como oscuro
+            var pen = new Pen(ChartBrushes.AmberLine, 1.5) { DashStyle = DashStyles.Dash };
+            pen.Freeze();
             dc.DrawLine(pen, c, new Point(c.X, r.Y));
-            var ft = new FormattedText($"CPU {CurrentTemp:0}°", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, tf, 11, Brushes.Gold, dpi);
+            var ft = new FormattedText($"CPU {CurrentTemp:0}°", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, tf, 11, ChartBrushes.Amber, dpi);
             dc.DrawText(ft, new Point(Math.Min(c.X + 4, r.Right - ft.Width), r.Y));
         }
 
@@ -301,17 +368,19 @@ public sealed class FanCurveEditor : FrameworkElement
         var area = line.Clone();
         dc.DrawGeometry(null, new Pen(Accent, 2.5) { LineJoin = PenLineJoin.Round }, line);
 
+        var pointFill = PointFillBrush ?? ChartBrushes.PointFill;
+        var pointPen = new Pen(Accent, 2.5);
         for (int i = 0; i < pts.Count; i++)
         {
             var c = ToScreen(pts[i].Temp, pts[i].Duty);
             bool hot = i == drag || i == hover;
-            dc.DrawEllipse(hot ? Accent : new SolidColorBrush(Color.FromRgb(30, 32, 38)), new Pen(Accent, 2.5), c, hot ? 8 : 6.5, hot ? 8 : 6.5);
+            dc.DrawEllipse(hot ? Accent : pointFill, pointPen, c, hot ? 8 : 6.5, hot ? 8 : 6.5);
             if (hot)
             {
-                var ft = new FormattedText($"{pts[i].Temp} °C · {pts[i].Duty} %", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, tf, 12, Brushes.White, dpi);
+                var ft = new FormattedText($"{pts[i].Temp} °C · {pts[i].Duty} %", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, tf, 12, TextBrush ?? ChartBrushes.Text, dpi);
                 double x = Math.Clamp(c.X - ft.Width / 2, r.X, r.Right - ft.Width);
                 var bg = new Rect(x - 6, c.Y - ft.Height - 18, ft.Width + 12, ft.Height + 6);
-                dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(230, 20, 22, 28)), new Pen(new SolidColorBrush(ac), 1), bg, 5, 5);
+                dc.DrawRoundedRectangle(TooltipBrush ?? ChartBrushes.Tooltip, new Pen(new SolidColorBrush(ac), 1), bg, 5, 5);
                 dc.DrawText(ft, new Point(x, bg.Y + 3));
             }
         }

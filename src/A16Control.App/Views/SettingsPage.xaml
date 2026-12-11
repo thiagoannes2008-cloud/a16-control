@@ -16,6 +16,18 @@
                     <ComboBoxItem Content="Claro" Tag="Light" />
                 </ComboBox>
             </ui:CardControl>
+            <ui:Card Margin="0,4,0,0" Padding="16">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="Color24" FontSize="20" Margin="0,0,14,0" />
+                        <StackPanel>
+                            <TextBlock Text="Color de acento" FontWeight="SemiBold" />
+                            <TextBlock Style="{StaticResource Hint}" Text="Botones, selecciones e interruptores. Los colores salen del logo; el primero es el de Windows." />
+                        </StackPanel>
+                    </StackPanel>
+                    <ItemsControl Margin="34,12,0,0" ItemsSource="{Binding AccentOptions}" ItemTemplate="{StaticResource Swatch}" ItemsPanel="{StaticResource WrapPanelTemplate}" />
+                </StackPanel>
+            </ui:Card>
             <ui:CardControl Margin="0,4,0,0" Icon="{ui:SymbolIcon Alert24}">
                 <ui:CardControl.Header>
                     <StackPanel>
@@ -68,14 +80,52 @@
                 <ui:Button Margin="8,0,0,0" Content="Abrir carpeta del registro" Icon="{ui:SymbolIcon OpenFolder24}" Command="{Binding OpenLogFolderCommand}" />
             </StackPanel>
 
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Actualizaciones" />
+            <ui:CardControl Icon="{ui:SymbolIcon ArrowSync24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="Buscar versiones nuevas cada día" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Solo mira la última versión publicada en GitHub; no envía ningún dato tuyo." />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch IsChecked="{Binding AutoUpdateCheck}" AutomationProperties.Name="Buscar actualizaciones automáticamente" />
+            </ui:CardControl>
+            <ui:Card Margin="0,4,0,0" Padding="16">
+                <StackPanel>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:Button Content="Buscar ahora" Icon="{ui:SymbolIcon ArrowClockwise24}" Command="{Binding CheckUpdatesCommand}"
+                                       IsEnabled="{Binding UpdateBusy, Converter={StaticResource InverseBool}}" />
+                            <ui:Button Margin="8,0,0,0" Content="{Binding UpdateButtonText}" Icon="{ui:SymbolIcon ArrowDownload24}" Appearance="Primary"
+                                       Command="{Binding InstallUpdateCommand}" Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"
+                                       IsEnabled="{Binding UpdateBusy, Converter={StaticResource InverseBool}}" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontWeight="SemiBold" Text="{Binding Version, StringFormat=Tienes la versión {0}}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{Binding UpdateStatus}" Visibility="{Binding UpdateStatus, Converter={StaticResource HasTextVis}}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ProgressBar Margin="0,10,0,0" Height="4" Value="{Binding UpdateProgress}" Maximum="100"
+                                 Visibility="{Binding UpdateBusy, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+            </ui:Card>
+
             <TextBlock Style="{StaticResource SectionTitle}" Text="Acerca de" />
             <ui:Card Padding="16">
-                <StackPanel>
-                    <TextBlock FontWeight="SemiBold" Text="{Binding Version, StringFormat=A16 Control {0}}" />
-                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
-                               Text="Proyecto no oficial, sin relación con GIGABYTE. Usa las mismas órdenes de la BIOS que GIGABYTE Control Center, pero úsalo bajo tu responsabilidad. Probado en el GIGABYTE GAMING A16 3WH." />
-                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="{Binding ModelText, StringFormat=Este equipo: {0}}" />
-                </StackPanel>
+                <DockPanel>
+                    <Image DockPanel.Dock="Left" Source="pack://application:,,,/Assets/app.png" Width="64" Height="64" Margin="0,0,16,0" VerticalAlignment="Top"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+                    <StackPanel>
+                        <TextBlock FontWeight="SemiBold" FontSize="16" Text="{Binding Version, StringFormat=A16 Control {0}}" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                                   Text="Proyecto no oficial, sin relación con GIGABYTE. Usa las mismas órdenes de la BIOS que GIGABYTE Control Center, pero úsalo bajo tu responsabilidad. Probado en el GIGABYTE GAMING A16 3WH." />
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="{Binding ModelText, StringFormat=Este equipo: {0}}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <ui:Button Content="Página en GitHub" Icon="{ui:SymbolIcon Open24}" Command="{Binding OpenRepoCommand}" />
+                            <ui:Button Margin="8,0,0,0" Content="Novedades" Icon="{ui:SymbolIcon DocumentText24}" Command="{Binding OpenReleasePageCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </DockPanel>
             </ui:Card>
         </StackPanel>
     </Border>

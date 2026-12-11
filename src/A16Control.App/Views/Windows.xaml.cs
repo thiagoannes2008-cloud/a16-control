@@ -80,6 +80,10 @@ public sealed class OsdWindow : Window
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(2.2) };
     readonly System.Windows.Controls.TextBlock title = new() { FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
     readonly System.Windows.Controls.TextBlock body = new() { FontSize = 12.5, Foreground = new SolidColorBrush(Color.FromArgb(200, 255, 255, 255)), TextWrapping = TextWrapping.Wrap, MaxWidth = 360 };
+    readonly Border chip = new() { Width = 40, Height = 40, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+    readonly SymbolIcon glyph = new() { FontSize = 22, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    readonly TranslateTransform slide = new();
+    bool fading;
 
     OsdWindow()
     {
@@ -92,39 +96,66 @@ public sealed class OsdWindow : Window
         Focusable = false;
         SizeToContent = SizeToContent.WidthAndHeight;
         IsHitTestVisible = false;
+        chip.Child = glyph;
+        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, body } };
         Content = new Border
         {
             CornerRadius = new CornerRadius(12),
             Background = new SolidColorBrush(Color.FromArgb(235, 28, 30, 36)),
             BorderBrush = new SolidColorBrush(Color.FromArgb(60, 255, 255, 255)),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(20, 12, 20, 12),
-            Child = new StackPanel { Children = { title, body } },
+            Padding = new Thickness(14, 12, 20, 12),
+            RenderTransform = slide,
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { chip, texts } },
         };
         timer.Tick += (_, _) =>
         {
             timer.Stop();
+            fading = true;
             var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(300));
-            fade.Completed += (_, _) => Hide();
+            fade.Completed += (_, _) => { if (fading) { fading = false; Hide(); } };
             BeginAnimation(OpacityProperty, fade);
         };
     }
 
-    public static void Show(string head, string text)
+    /// <summary>Muestra el aviso. Si <paramref name="color"/> es null se usa el acento de la app.</summary>
+    public static void Show(string head, string text, SymbolRegular icon = SymbolRegular.Info24, Color? color = null)
     {
         current ??= new OsdWindow();
-        current.title.Text = head;
-        current.body.Text = text;
-        current.body.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
-        current.BeginAnimation(OpacityProperty, null);
-        current.Opacity = 1;
-        current.Show();
-        current.UpdateLayout();
+        var o = current;
+        Color c = color ?? (Application.Current?.TryFindResource("SystemAccentColorSecondary") is Color ac ? ac : Color.FromRgb(0x1F, 0xB6, 0xFF));
+        o.glyph.Symbol = icon;
+        o.glyph.Foreground = new SolidColorBrush(c);
+        o.chip.Background = new SolidColorBrush(Color.FromArgb(56, c.R, c.G, c.B));   // 22 % de opacidad
+        o.title.Text = head;
+        o.body.Text = text;
+        o.body.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+
+        // Solo hay entrada animada si el aviso no estaba ya en pantalla (si estaba, se actualiza en el sitio)
+        bool enter = !o.IsVisible || o.fading;
+        o.fading = false;
+        o.BeginAnimation(OpacityProperty, null);
+        o.slide.BeginAnimation(TranslateTransform.YProperty, null);
+        o.Show();
+        o.UpdateLayout();
         var wa = SystemParameters.WorkArea;
-        current.Left = wa.Left + (wa.Width - current.ActualWidth) / 2;
-        current.Top = wa.Bottom - current.ActualHeight - 48;
-        current.timer.Stop();
-        current.timer.Start();
+        o.Left = wa.Left + (wa.Width - o.ActualWidth) / 2;
+        o.Top = wa.Bottom - o.ActualHeight - 48;
+
+        if (enter && SystemParameters.ClientAreaAnimation)
+        {
+            var dur = TimeSpan.FromMilliseconds(150);
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            o.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, dur) { EasingFunction = ease });
+            o.slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(12, 0, dur) { EasingFunction = ease });
+        }
+        else
+        {
+            o.Opacity = 1;
+            o.slide.Y = 0;
+        }
+        o.timer.Stop();
+        o.timer.Start();
     }
 }
 

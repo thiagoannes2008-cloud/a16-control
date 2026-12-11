@@ -20,7 +20,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public static string[] ModeNames { get; } = ["Silencioso", "Equilibrado", "Gaming", "Turbo", "Personalizado"];
 
-    static readonly SymbolRegular[] ModeIcons = [SymbolRegular.LeafOne24, SymbolRegular.CircleHalfFill24, SymbolRegular.Games24, SymbolRegular.Rocket24, SymbolRegular.Toolbox24];
+    public static readonly SymbolRegular[] ModeIcons = [SymbolRegular.LeafOne24, SymbolRegular.CircleHalfFill24, SymbolRegular.Games24, SymbolRegular.Rocket24, SymbolRegular.Toolbox24];
 
     static readonly string[] ModeDescriptions =
     [
@@ -39,8 +39,8 @@ public sealed partial class MainViewModel : ObservableObject
         for (int i = 0; i < 5; i++)
         {
             var m = (Perf)i;
-            ModesAC.Add(new ModeOption(m, ModeNames[i], p => Controller.SetMode(true, p)) { Icon = ModeIcons[i], Subtitle = ModeDescriptions[i] });
-            if (i < 2) ModesDC.Add(new ModeOption(m, ModeNames[i], p => Controller.SetMode(false, p)) { Icon = ModeIcons[i], Subtitle = ModeDescriptions[i] });
+            ModesAC.Add(new ModeOption(m, ModeNames[i], p => Controller.SetMode(true, p)) { Icon = ModeIcons[i], Subtitle = ModeDescriptions[i], Accent = Palette.Mode(m) });
+            if (i < 2) ModesDC.Add(new ModeOption(m, ModeNames[i], p => Controller.SetMode(false, p)) { Icon = ModeIcons[i], Subtitle = ModeDescriptions[i], Accent = Palette.Mode(m) });
         }
         foreach (int v in new[] { 60, 70, 80, 90, 100 })
             ChargeOptions.Add(new IntOption(v, $"{v} %", SetCharge) { Subtitle = v == 100 ? "Sin límite" : v == 80 ? "Recomendado" : "" });
@@ -59,8 +59,11 @@ public sealed partial class MainViewModel : ObservableObject
         SourceOptions.Add(new SourceOption(KbSource.TemperaturaCpu, "Temperatura CPU", SetSource) { Icon = SymbolRegular.Temperature24, Subtitle = "De azul a rojo" });
         SourceOptions.Add(new SourceOption(KbSource.Bateria, "Batería", SetSource) { Icon = SymbolRegular.BatteryCharge24, Subtitle = "De verde a rojo" });
 
-        foreach (var hex in new[] { "#FFFFFF", "#FF1E3C", "#FF7A00", "#FFD200", "#76B900", "#00D27A", "#00C8FF", "#2E7DFF", "#7A3CFF", "#C83CFF", "#FF3CA0", "#FFB4C8" })
-            Swatches.Add(new SwatchItem(hex, h => KbColor = h));
+        foreach (var (hex, name) in KbPalette)
+            Swatches.Add(new SwatchItem(hex, h => KbColor = h, name));
+        AccentOptions.Add(new SwatchItem("System", SetAccent, "Como Windows"));
+        foreach (var (hex, name) in ThemeHelper.Accents) AccentOptions.Add(new SwatchItem(hex, SetAccent, name));
+        RefreshRecentColors();
 
         foreach (var m in new[] { Perf.Silencioso, Perf.Equilibrado, Perf.Gaming, Perf.Turbo, Perf.Personalizado })
             ModeColors.Add(new ModeColorItem(m, ModeNames[(int)m], s.Keyboard.ModeColors.GetValueOrDefault(m, "#FFFFFF"), (mode, hex) =>
@@ -70,7 +73,12 @@ public sealed partial class MainViewModel : ObservableObject
             }));
 
         kbDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
-        kbDebounce.Tick += (_, _) => { kbDebounce.Stop(); Controller.ApplyKeyboard(); };
+        kbDebounce.Tick += (_, _) =>
+        {
+            kbDebounce.Stop();
+            Controller.ApplyKeyboard();
+            RememberCustomColor();
+        };
 
         LoadFromSettings();
 
@@ -90,6 +98,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private Perf activeMode;
     [ObservableProperty] private string activeModeText = "";
     [ObservableProperty] private SymbolRegular activeModeIcon = SymbolRegular.CircleHalfFill24;
+    [ObservableProperty] private Brush activeModeBrush = Palette.Mode(Perf.Equilibrado);
 
     // ================================================================== sensores
     [ObservableProperty] private string cpuTempText = "—";
@@ -99,6 +108,13 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string wattsText = "";
     [ObservableProperty] private string timeLeftText = "";
     [ObservableProperty] private int batteryPercent;
+    [ObservableProperty] private double cpuTempValue;
+    [ObservableProperty] private double gpuTempValue;
+    [ObservableProperty] private Brush cpuTempBrush = Palette.Ok;
+    [ObservableProperty] private Brush gpuTempBrush = Palette.Ok;
+    [ObservableProperty] private Brush batteryBrush = Palette.Ok;
+    [ObservableProperty] private string chargeTargetText = "";
+    [ObservableProperty] private double chargeLimitMarker = double.NaN;
     public ObservableCollection<double> CpuHistory { get; } = new();
     public ObservableCollection<double> WattsHistory { get; } = new();
 
@@ -140,6 +156,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool notify;
     [ObservableProperty] private bool osd;
     [ObservableProperty] private string theme = "System";
+    public ObservableCollection<SwatchItem> AccentOptions { get; } = new();
     public string Version => typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "2.0.0";
 
     // ================================================================== teclado
@@ -181,6 +198,17 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private KbEffect kbEffect;
     [ObservableProperty] private string kbColor = "#FFFFFF";
     [ObservableProperty] private double kbHue;
+    [ObservableProperty] private double kbSat = 100;
+    public ObservableCollection<SwatchItem> RecentColors { get; } = new();
+    public bool HasRecentColors => RecentColors.Count > 0;
+
+    /// <summary>Colores rápidos para el teclado, en orden de arcoíris.</summary>
+    static readonly (string, string)[] KbPalette =
+    [
+        ("#FFFFFF", "Blanco"), ("#FFB4C8", "Rosa claro"), ("#FF3CA0", "Rosa"), ("#FF1E3C", "Rojo"), ("#FF7A00", "Naranja"),
+        ("#FFD200", "Amarillo"), ("#76B900", "Verde lima"), ("#00D27A", "Verde"), ("#00E5C8", "Turquesa"), ("#00C8FF", "Cian"),
+        ("#2E7DFF", "Azul"), ("#7A3CFF", "Violeta"), ("#C83CFF", "Morado"),
+    ];
     [ObservableProperty] private int kbBrightness;
     [ObservableProperty] private int kbSpeed;
     [ObservableProperty] private int kbDirection;
@@ -195,6 +223,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool KbShowsSpeed => KbShowsEffect && (EffectOptions.FirstOrDefault(o => o.Value == KbEffect)?.HasSpeed ?? true);
     public bool KbShowsDirection => KbShowsEffect && (EffectOptions.FirstOrDefault(o => o.Value == KbEffect)?.HasDirection ?? false);
     public Brush KbBrush => new SolidColorBrush(ParseColor(KbColor));
+    public Color KbHueColor => ParseColor(HexFromHue(KbHue));
 
     /// <summary>Lo que se ve en la vista previa del teclado.</summary>
     public Brush KbPreviewBrush
@@ -239,6 +268,7 @@ public sealed partial class MainViewModel : ObservableObject
         Notify = s.Notify;
         Osd = s.Osd;
         Theme = s.Theme;
+        AutoUpdateCheck = s.AutoUpdateCheck;
         RefreshAuto = s.RefreshAuto;
         RefreshAC = s.RefreshAC;
         RefreshDC = s.RefreshDC;
@@ -247,6 +277,7 @@ public sealed partial class MainViewModel : ObservableObject
         KbEffect = k.Effect;
         KbColor = k.Color;
         KbHue = HueOf(ParseColor(k.Color));
+        KbSat = SatOf(ParseColor(k.Color));
         KbBrightness = k.Brightness;
         KbSpeed = k.Speed;
         KbDirection = k.Direction;
@@ -268,6 +299,8 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var o in EffectOptions) o.IsSelected = o.Value == KbEffect;
         foreach (var o in SourceOptions) o.IsSelected = o.Value == KbSource;
         foreach (var o in Swatches) o.IsSelected = string.Equals(o.Hex, KbColor, StringComparison.OrdinalIgnoreCase);
+        foreach (var o in RecentColors) o.IsSelected = string.Equals(o.Hex, KbColor, StringComparison.OrdinalIgnoreCase);
+        foreach (var o in AccentOptions) o.IsSelected = string.Equals(o.Hex, Controller.Settings.Accent, StringComparison.OrdinalIgnoreCase);
         foreach (var o in RefreshOptions) o.IsSelected = o.Value == (Controller.Display?.Current ?? demoRefresh);
 
         var custom = CurrentCustom;
@@ -313,6 +346,7 @@ public sealed partial class MainViewModel : ObservableObject
         ActiveMode = st.ActiveMode;
         ActiveModeText = ModeNames[(int)st.ActiveMode];
         ActiveModeIcon = ModeIcons[(int)st.ActiveMode];
+        ActiveModeBrush = Palette.Mode(st.ActiveMode);
         KeyboardOk = st.KeyboardOk;
         KeyboardInfo = st.KeyboardOk ? $"Controlador ITE detectado (firmware {st.KeyboardFirmware})" : "No se ha encontrado el controlador de iluminación";
         GccRunning = st.GccProcesses.Count > 0;
@@ -371,16 +405,43 @@ public sealed partial class MainViewModel : ObservableObject
     {
         CpuTempText = s.CpuTemp is { } c ? $"{c} °C" : "—";
         GpuTempText = !GpuOn ? "Apagada" : s.GpuTemp is { } g ? $"{g} °C" : "—";
+        CpuTempValue = s.CpuTemp ?? 0;
+        GpuTempValue = GpuOn ? s.GpuTemp ?? 0 : 0;
+        CpuTempBrush = Palette.TempBrush(s.CpuTemp);
+        GpuTempBrush = Palette.TempBrush(GpuOn ? s.GpuTemp : null);
+        BatteryBrush = Palette.BatteryBrush(s.BatteryPercent, s.OnAC);
+        int limit = Controller.Settings.ChargeStop;
+        ChargeLimitMarker = limit < 100 ? limit : double.NaN;
+        ChargeTargetText = ChargeEstimate(s, limit);
         FansText = s.Fan1 == 0 && s.Fan2 == 0 ? "Parados" : $"{s.Fan1?.ToString() ?? "—"} · {s.Fan2?.ToString() ?? "—"}";
         BatteryPercent = s.BatteryPercent;
         BatteryText = s.BatteryPercent >= 0 ? $"{s.BatteryPercent} %" : "—";
         WattsText = Math.Abs(s.Watts) >= 0.5 ? (s.Watts > 0 ? $"+{s.Watts:0.0} W cargando" : $"{-s.Watts:0.0} W de consumo") : s.OnAC ? "Enchufado" : "";
-        TimeLeftText = !s.OnAC && s.BatterySecondsLeft > 0 ? $"Quedan {TimeSpan.FromSeconds(s.BatterySecondsLeft):h\\:mm} h" : "";
+        TimeLeftText = !s.OnAC && s.BatterySecondsLeft > 0 ? $"Quedan {Duration(s.BatterySecondsLeft)}" : "";
         PowerText = (s.OnAC ? "Enchufado" : "Con batería") + (s.BatteryPercent >= 0 ? $" · {s.BatteryPercent} %" : "");
         if (s.CpuTemp is { } t) Push(CpuHistory, t);
         CpuTempNow = s.CpuTemp ?? double.NaN;
         Push(WattsHistory, Math.Abs(s.Watts));
         if (KbSource is KbSource.TemperaturaCpu or KbSource.Bateria) OnPropertyChanged(nameof(KbPreviewBrush));
+    }
+
+    static string Duration(double seconds)
+    {
+        var t = TimeSpan.FromSeconds(seconds);
+        return t.TotalHours >= 1 ? $"{(int)t.TotalHours} h {t.Minutes:00} min" : $"{Math.Max(1, t.Minutes)} min";
+    }
+
+    /// <summary>Cuánto falta para llegar al límite de carga con lo que entra ahora.</summary>
+    string ChargeEstimate(Sensors s, int limit)
+    {
+        if (!s.OnAC || s.BatteryPercent < 0) return "";
+        if (s.BatteryPercent >= limit) return limit < 100 ? $"Se mantiene en el {limit} % para cuidar la batería" : "Carga completa";
+        int full = Controller.Battery?.FullCapacity ?? 0;   // mWh
+        string target = limit < 100 ? $"hasta el {limit} %" : "";
+        if (s.Watts < 1 || full <= 0) return limit < 100 ? $"Cargando {target}" : "Cargando";
+        double hours = (limit - s.BatteryPercent) / 100.0 * full / 1000.0 / s.Watts;
+        if (hours > 12) return limit < 100 ? $"Cargando {target}" : "Cargando";
+        return limit < 100 ? $"Al {limit} % en unos {Duration(hours * 3600)}" : $"Llena en unos {Duration(hours * 3600)}";
     }
 
     static void Push(ObservableCollection<double> c, double v)
@@ -510,6 +571,15 @@ public sealed partial class MainViewModel : ObservableObject
         Controller.Settings.Theme = value;
         Controller.Settings.Save();
         ThemeHelper.Apply(value);
+        RefreshSelections();
+    }
+
+    void SetAccent(string hex)
+    {
+        Controller.Settings.Accent = hex;
+        Controller.Settings.Save();
+        ThemeHelper.SetAccent(hex);
+        RefreshSelections();
     }
 
     [RelayCommand]
@@ -518,7 +588,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     static void OpenRepo()
     {
-        try { Process.Start(new ProcessStartInfo("https://github.com/") { UseShellExecute = true }); } catch { }
+        try { Process.Start(new ProcessStartInfo(Updater.RepoUrl) { UseShellExecute = true }); } catch { }
     }
 
     [RelayCommand]
@@ -561,7 +631,8 @@ public sealed partial class MainViewModel : ObservableObject
         }
         if (s.ModeAC == Perf.Personalizado && s.CustomProfiles.Count == 0) s.ModeAC = Perf.Equilibrado;
         s.Theme = imported.Theme;
-        ThemeHelper.Apply(s.Theme);
+        s.Accent = imported.Accent;
+        ThemeHelper.Apply(s.Theme, s.Accent);
         s.Save();
         SelectedProfile = null;
         LoadFromSettings();
@@ -592,7 +663,14 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (!IsHex(value)) return;
         Controller.Settings.Keyboard.Color = value.ToUpperInvariant();
-        if (!syncingHue) { syncingHue = true; KbHue = HueOf(ParseColor(value)); syncingHue = false; }
+        if (!syncingHue)
+        {
+            syncingHue = true;
+            var c = ParseColor(value);
+            if (SatOf(c) > 0.5) KbHue = HueOf(c);   // con el blanco el tono no cambia
+            KbSat = SatOf(c);
+            syncingHue = false;
+        }
         OnPropertyChanged(nameof(KbBrush));
         KbChanged();
     }
@@ -601,10 +679,40 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnKbHueChanged(double value)
     {
+        OnPropertyChanged(nameof(KbHueColor));
         if (syncingHue || syncing) return;
         syncingHue = true;
-        KbColor = HexFromHue(value);
+        KbColor = HexFromHsv(value, KbSat);
         syncingHue = false;
+    }
+
+    partial void OnKbSatChanged(double value)
+    {
+        OnPropertyChanged(nameof(KbHueColor));
+        if (syncingHue || syncing) return;
+        syncingHue = true;
+        KbColor = HexFromHsv(KbHue, value);
+        syncingHue = false;
+    }
+
+    /// <summary>Guarda en «Recientes» un color hecho a mano (no uno de la paleta).</summary>
+    void RememberCustomColor()
+    {
+        var k = Controller.Settings.Keyboard;
+        if (k.Source != KbSource.Efecto || !IsHex(KbColor)) return;
+        if (Swatches.Any(s => string.Equals(s.Hex, KbColor, StringComparison.OrdinalIgnoreCase))) return;
+        if (k.RecentColors.FirstOrDefault() is { } first && string.Equals(first, KbColor, StringComparison.OrdinalIgnoreCase)) return;
+        k.AddRecent(KbColor);
+        Controller.Settings.Save();
+        RefreshRecentColors();
+    }
+
+    void RefreshRecentColors()
+    {
+        RecentColors.Clear();
+        foreach (var hex in Controller.Settings.Keyboard.RecentColors) RecentColors.Add(new SwatchItem(hex, h => KbColor = h));
+        foreach (var o in RecentColors) o.IsSelected = string.Equals(o.Hex, KbColor, StringComparison.OrdinalIgnoreCase);
+        OnPropertyChanged(nameof(HasRecentColors));
     }
 
     void KbChanged()
@@ -677,6 +785,22 @@ public sealed partial class MainViewModel : ObservableObject
         double h = max == r ? (g - b) / d % 6 : max == g ? (b - r) / d + 2 : (r - g) / d + 4;
         h *= 60;
         return h < 0 ? h + 360 : h;
+    }
+
+    /// <summary>Saturación 0-100 (0 = blanco).</summary>
+    static double SatOf(Color c)
+    {
+        double max = Math.Max(c.R, Math.Max(c.G, c.B)), min = Math.Min(c.R, Math.Min(c.G, c.B));
+        return max <= 0 ? 0 : Math.Round((max - min) / max * 100);
+    }
+
+    /// <summary>Color con el tono y la saturación dados y brillo máximo (el brillo lo pone el teclado).</summary>
+    static string HexFromHsv(double h, double sat)
+    {
+        var full = ParseColor(HexFromHue(h));
+        double s = Math.Clamp(sat, 0, 100) / 100;
+        byte Mix(byte v) => (byte)Math.Round(255 - (255 - v) * s);
+        return $"#{Mix(full.R):X2}{Mix(full.G):X2}{Mix(full.B):X2}";
     }
 
     static string HexFromHue(double h)

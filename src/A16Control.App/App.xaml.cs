@@ -88,6 +88,13 @@ public partial class App : Application
 
         bool hidden = args.Contains("--hidden");
 
+        // Recién actualizada: esperar a que se cierre la versión anterior (que es quien ha lanzado esta)
+        int ui = Array.IndexOf(args, "--after-update");
+        if (ui >= 0 && ui + 1 < args.Length && int.TryParse(args[ui + 1], out int oldPid))
+        {
+            try { using var old = Process.GetProcessById(oldPid); old.WaitForExit(15000); } catch { }
+        }
+
         // ¿Ya hay una copia abierta? Se comprueba ANTES de pedir administrador: así el doble clic
         // simplemente la muestra, sin aviso de UAC.
         if (AnotherInstanceRunning())
@@ -119,9 +126,10 @@ public partial class App : Application
             return;
         }
         CloseV1();
+        if (Environment.ProcessPath is { } exePath) Updater.CleanUp(exePath);
 
         var settings = AppSettings.Load();
-        ThemeHelper.Apply(settings.Theme);
+        ThemeHelper.Apply(settings.Theme, settings.Accent);
         controller = new AppController(settings, args.Contains("--dry-run") ? new GbWmi { DryRun = true } : null);
         VM = new MainViewModel(controller);
         Log.W($"Inicio v{VM.Version}{(hidden ? " (oculto)" : "")} · admin={SystemInfo.IsAdmin()}");
@@ -132,7 +140,7 @@ public partial class App : Application
                 "Cerrar y apagar")).Task.Unwrap().GetAwaiter().GetResult();
         controller.Notification += (title, text) => Dispatcher.BeginInvoke(() =>
         {
-            if (settings.Osd) OsdWindow.Show(title, text);
+            if (settings.Osd) OsdWindow.Show(title, text, VM.ActiveModeIcon, Palette.ModeColor(VM.ActiveMode));
             else tray?.Balloon(title, text);
         });
 
@@ -148,9 +156,11 @@ public partial class App : Application
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         powerDebounce.Tick += (_, _) => { powerDebounce.Stop(); controller.PowerSourceChanged(); };
         fast.Tick += (_, _) => controller.RequestSensors();
+        VM.RestartForUpdate += () => Dispatcher.BeginInvoke(ExitApp);
         slow.Tick += (_, _) =>
         {
             controller.SlowTick();
+            _ = VM.AutoCheckUpdatesAsync();
             if (!fast.IsEnabled && settings.Keyboard.Source == KbSource.TemperaturaCpu) controller.RequestSensors();
         };
         slow.Start();
@@ -164,6 +174,9 @@ public partial class App : Application
             settings.FirstRunDone = true;
             settings.Save();
         }
+        if (ui >= 0) OsdWindow.Show($"A16 Control {VM.Version}", "Actualizada y lista", Wpf.Ui.Controls.SymbolRegular.ArrowSync24);
+        await Task.Delay(15000);
+        await VM.AutoCheckUpdatesAsync();
     }
 
     const string MutexName = "A16Control.v2";
@@ -210,19 +223,19 @@ public partial class App : Application
         messages.RegisterCtrlAlt(1, Keys.M, () =>
         {
             var m = controller.CycleMode();
-            OsdWindow.Show("Modo " + MainViewModel.ModeNames[(int)m], VM.OnAC ? "Enchufado" : "Con batería");
+            OsdWindow.Show("Modo " + MainViewModel.ModeNames[(int)m], VM.OnAC ? "Enchufado" : "Con batería", MainViewModel.ModeIcons[(int)m], Palette.ModeColor(m));
         });
         messages.RegisterCtrlAlt(2, Keys.G, () =>
         {
             if (!VM.GpuSwitchEnabled) return;
-            OsdWindow.Show(VM.GpuOn ? "Apagando la gráfica…" : "Encendiendo la gráfica…", "NVIDIA RTX");
+            OsdWindow.Show(VM.GpuOn ? "Apagando la gráfica…" : "Encendiendo la gráfica…", "NVIDIA RTX", Wpf.Ui.Controls.SymbolRegular.DeveloperBoard24, System.Windows.Media.Color.FromRgb(118, 185, 0));
             VM.GpuOn = !VM.GpuOn;
         });
         messages.RegisterCtrlAlt(3, Keys.K, () =>
         {
             if (VM.KbBrightness > 0) { lastKbBrightness = VM.KbBrightness; VM.KbBrightness = 0; }
             else VM.KbBrightness = lastKbBrightness > 0 ? lastKbBrightness : 100;
-            OsdWindow.Show(VM.KbBrightness > 0 ? "Luz del teclado encendida" : "Luz del teclado apagada", "");
+            OsdWindow.Show(VM.KbBrightness > 0 ? "Luz del teclado encendida" : "Luz del teclado apagada", "", Wpf.Ui.Controls.SymbolRegular.Keyboard24);
         });
     }
 
@@ -311,7 +324,10 @@ public partial class App : Application
     async Task RenderScreenshots(string dir)
     {
         Directory.CreateDirectory(dir);
-        var settings = new AppSettings { Theme = "Dark" };
+        var argv0 = Environment.GetCommandLineArgs();
+        int ti = Array.IndexOf(argv0, "--theme");
+        string theme = ti >= 0 ? argv0[ti + 1] : "Dark";
+        var settings = new AppSettings { Theme = theme };
         settings.Keyboard.Effect = KbEffect.Respiracion;
         settings.Keyboard.Color = "#00C8FF";
         settings.Keyboard.Presets.Add(new KeyboardPreset { Name = "Clase", Effect = KbEffect.Estatico, Color = "#FFFFFF", Brightness = 40, Speed = 50 });
@@ -319,7 +335,8 @@ public partial class App : Application
         settings.CustomProfiles.Add(new CustomProfile { Name = "Juegos silencioso", CpuFast = 70, CpuSlow = 55, CpuSustained = 22, GpuBoost = true, Fans = FanControlMode.Curva,
             Curve = [new(40, 25), new(55, 30), new(62, 38), new(68, 48), new(74, 60), new(80, 72), new(85, 85), new(92, 100)] });
         settings.ActiveCustomId = settings.CustomProfiles[0].Id;
-        ThemeHelper.Apply("Dark");
+        ThemeHelper.Apply(theme, settings.Accent);
+        settings.Keyboard.RecentColors.AddRange(["#FF8FB8", "#7AE0FF", "#B8FF6A"]);
         controller = new AppController(settings, new NullWmi(), new NullSys(), keyboard: false);
         VM = new MainViewModel(controller);
         bool battery = Environment.GetCommandLineArgs().Contains("--battery");
@@ -343,6 +360,7 @@ public partial class App : Application
             Save(w, Path.Combine(dir, $"{name}{(battery ? "-bateria" : "")}.png"));
             File.AppendAllText(Path.Combine(dir, "scroll.txt"), name + ": " + DescribeScroll(w) + Environment.NewLine);
             if (name == "teclado") File.AppendAllText(Path.Combine(dir, "scroll.txt"), "rueda: " + await TestWheel(w) + Environment.NewLine);
+            if (name == "teclado") { ScrollTo(w, 640); await Task.Delay(700); Save(w, Path.Combine(dir, "teclado-color.png")); ScrollTo(w, 0); }
             if (name == "rendimiento")
             {
                 foreach (var (offset, suffix) in new[] { (560.0, "-perfil"), (1100.0, "-curva") })

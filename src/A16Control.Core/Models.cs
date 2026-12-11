@@ -106,6 +106,27 @@ public sealed class KeyboardSettings
         [Perf.Personalizado] = "#C83CFF",
     };
     public List<KeyboardPreset> Presets { get; set; } = new();
+    /// <summary>Últimos colores elegidos a mano (el más reciente primero).</summary>
+    public List<string> RecentColors { get; set; } = new();
+    public const int MaxRecent = 8;
+
+    /// <summary>Apunta un color elegido a mano en la lista de recientes.</summary>
+    public void AddRecent(string hex)
+    {
+        hex = hex.ToUpperInvariant();
+        RecentColors.RemoveAll(c => string.Equals(c, hex, StringComparison.OrdinalIgnoreCase));
+        RecentColors.Insert(0, hex);
+        if (RecentColors.Count > MaxRecent) RecentColors.RemoveRange(MaxRecent, RecentColors.Count - MaxRecent);
+    }
+}
+
+public sealed class WindowPlacement
+{
+    public double Left { get; set; }
+    public double Top { get; set; }
+    public double Width { get; set; }
+    public double Height { get; set; }
+    public bool Maximized { get; set; }
 }
 
 public sealed class KeyboardPreset
@@ -132,6 +153,13 @@ public sealed class AppSettings
     public int RefreshAC { get; set; }          // 0 = la máxima
     public int RefreshDC { get; set; } = 60;
     public string Theme { get; set; } = "System";  // System, Dark, Light
+    /// <summary>Color de acento: "System" (el de Windows) o #RRGGBB.</summary>
+    public string Accent { get; set; } = DefaultAccent;
+    public const string DefaultAccent = "#1FB6FF";
+    /// <summary>Posición y tamaño de la ventana principal (vacío = centrada).</summary>
+    public WindowPlacement? Window { get; set; }
+    public bool AutoUpdateCheck { get; set; } = true;
+    public DateTime LastUpdateCheck { get; set; }
     public bool FirstRunDone { get; set; }
     public KeyboardSettings Keyboard { get; set; } = new();
     public List<CustomProfile> CustomProfiles { get; set; } = new();
@@ -210,17 +238,25 @@ public sealed class AppSettings
         }
         s.ChargeStop = Math.Clamp(s.ChargeStop, 50, 100);
         s.Theme ??= "System";
+        if (s.Accent != "System" && !IsHexColor(s.Accent)) s.Accent = DefaultAccent;
+        if (s.Window is { } w && (w.Width < 400 || w.Height < 300 || double.IsNaN(w.Left) || double.IsNaN(w.Top))) s.Window = null;
         s.Keyboard ??= new();
         s.Keyboard.ModeColors ??= new KeyboardSettings().ModeColors;
         s.Keyboard.Presets ??= new();
         s.Keyboard.Presets.RemoveAll(p => p == null);
         s.Keyboard.Color ??= "#FFFFFF";
+        s.Keyboard.RecentColors ??= new();
+        s.Keyboard.RecentColors.RemoveAll(c => !IsHexColor(c));
+        if (s.Keyboard.RecentColors.Count > KeyboardSettings.MaxRecent) s.Keyboard.RecentColors.RemoveRange(KeyboardSettings.MaxRecent, s.Keyboard.RecentColors.Count - KeyboardSettings.MaxRecent);
         s.Keyboard.Brightness = Math.Clamp(s.Keyboard.Brightness, 0, 100);
         s.Keyboard.Speed = Math.Clamp(s.Keyboard.Speed, 0, 100);
         s.Keyboard.BatteryBrightness = Math.Clamp(s.Keyboard.BatteryBrightness, 0, 100);
         if (!Enum.IsDefined(s.Keyboard.Effect)) s.Keyboard.Effect = KbEffect.Estatico;
         return s;
     }
+
+    public static bool IsHexColor(string? s) =>
+        s is { Length: 7 } && s[0] == '#' && int.TryParse(s.AsSpan(1), System.Globalization.NumberStyles.AllowHexSpecifier, null, out _);
 
     /// <summary>Importa config.ini de la v1 (WinForms) si existe.</summary>
     internal static AppSettings? MigrateFromV1(string? path = null)

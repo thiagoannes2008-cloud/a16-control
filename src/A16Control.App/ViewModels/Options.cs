@@ -45,15 +45,23 @@ public sealed class SourceOption(KbSource value, string title, Action<KbSource> 
 
 public sealed partial class SwatchItem : ObservableObject
 {
-    public SwatchItem(string hex, Action<string> pick)
+    public SwatchItem(string hex, Action<string> pick, string? name = null)
     {
         Hex = hex;
-        Brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        Name = name ?? hex;
+        Brush = new SolidColorBrush(hex == "System" ? SystemAccent() : (Color)ColorConverter.ConvertFromString(hex));
         Brush.Freeze();
         PickCommand = new RelayCommand(() => pick(Hex));
     }
 
+    static Color SystemAccent()
+    {
+        try { return Wpf.Ui.Appearance.ApplicationAccentColorManager.GetColorizationColor(); }
+        catch { return Colors.DodgerBlue; }
+    }
+
     public string Hex { get; }
+    public string Name { get; }
     public SolidColorBrush Brush { get; }
     public RelayCommand PickCommand { get; }
     [ObservableProperty] private bool isSelected;

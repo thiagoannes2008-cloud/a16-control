@@ -33,14 +33,78 @@ public static class Dialogs
 
 public static class ThemeHelper
 {
-    public static void Apply(string theme)
+    /// <summary>Colores de acento que se pueden elegir (sacados del logo). "System" = el de Windows.</summary>
+    public static readonly (string Hex, string Name)[] Accents =
+    [
+        ("#1FB6FF", "Cian A16"), ("#3B82F6", "Azul"), ("#8B5CF6", "Violeta"), ("#EC4899", "Rosa"),
+        ("#EF4444", "Rojo"), ("#F97316", "Naranja"), ("#EAB308", "Ámbar"), ("#10B981", "Verde"),
+    ];
+
+    static string accent = "System";
+    static bool hooked;
+
+    public static void Apply(string theme, string? accentHex = null)
     {
+        if (accentHex != null) accent = accentHex;
+        if (!hooked)
+        {
+            hooked = true;
+            // Al cambiar el tema (también cuando lo cambia Windows) WPF-UI vuelve a poner el acento del sistema
+            ApplicationThemeManager.Changed += (_, _) => { if (accent != "System") ApplyAccent(); };
+        }
+        bool system = accent == "System";
         switch (theme)
         {
-            case "Light": ApplicationThemeManager.Apply(ApplicationTheme.Light, WindowBackdropType.Mica); break;
-            case "Dark": ApplicationThemeManager.Apply(ApplicationTheme.Dark, WindowBackdropType.Mica); break;
-            default: ApplicationThemeManager.ApplySystemTheme(true); break;
+            case "Light": ApplicationThemeManager.Apply(ApplicationTheme.Light, WindowBackdropType.Mica, system); break;
+            case "Dark": ApplicationThemeManager.Apply(ApplicationTheme.Dark, WindowBackdropType.Mica, system); break;
+            default: ApplicationThemeManager.ApplySystemTheme(system); break;
         }
+        ApplyAccent();
+    }
+
+    public static void SetAccent(string accentHex)
+    {
+        accent = accentHex;
+        ApplyAccent();
+    }
+
+    static void ApplyAccent()
+    {
+        var theme = ApplicationThemeManager.GetAppTheme();
+        if (accent == "System" || !AppSettings.IsHexColor(accent))
+        {
+            ApplicationAccentColorManager.Apply(ApplicationAccentColorManager.GetColorizationColor(), theme, false, true);
+            return;
+        }
+        var c = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(accent);
+        ApplicationAccentColorManager.Apply(c, theme);
+    }
+}
+
+/// <summary>Paleta fija de la app: un color por modo de rendimiento y colores de estado.</summary>
+public static class Palette
+{
+    public static readonly string[] ModeHex = ["#2ECC8F", "#3AA8FF", "#9B7BFF", "#FF7043", "#F062C0"];
+
+    static readonly System.Windows.Media.SolidColorBrush[] modeBrushes = ModeHex.Select(Frozen).ToArray();
+    public static System.Windows.Media.SolidColorBrush Mode(Perf p) => modeBrushes[(int)p];
+    public static System.Windows.Media.Color ModeColor(Perf p) => modeBrushes[(int)p].Color;
+
+    public static readonly System.Windows.Media.SolidColorBrush Ok = Frozen("#2ECC8F");
+    public static readonly System.Windows.Media.SolidColorBrush Warm = Frozen("#F2A93B");
+    public static readonly System.Windows.Media.SolidColorBrush Hot = Frozen("#F25C54");
+
+    /// <summary>0 normal, 1 templado, 2 caliente.</summary>
+    public static int TempLevel(int? t) => t is not { } v ? 0 : v >= 90 ? 2 : v >= 78 ? 1 : 0;
+    public static System.Windows.Media.SolidColorBrush TempBrush(int? t) => TempLevel(t) switch { 2 => Hot, 1 => Warm, _ => Ok };
+    public static System.Windows.Media.SolidColorBrush BatteryBrush(int pct, bool charging) =>
+        charging || pct > 30 ? Ok : pct > 15 ? Warm : Hot;
+
+    static System.Windows.Media.SolidColorBrush Frozen(string hex)
+    {
+        var b = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex));
+        b.Freeze();
+        return b;
     }
 }
 

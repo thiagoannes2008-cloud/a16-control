@@ -33,8 +33,11 @@
             <ui:Card Padding="16">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Symbol="{Binding ActiveModeIcon}" FontSize="26" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                        <TextBlock Text="{Binding ActiveModeText}" FontSize="20" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
+                        <Grid Width="44" Height="44">
+                            <Border CornerRadius="11" Background="{Binding ActiveModeBrush}" Opacity="0.18" />
+                            <ui:SymbolIcon Symbol="{Binding ActiveModeIcon}" FontSize="24" Foreground="{Binding ActiveModeBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock Text="{Binding ActiveModeText}" FontSize="20" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center" />
                         <TextBlock Text="{Binding PowerText}" Margin="12,0,0,0" Style="{StaticResource Hint}" VerticalAlignment="Center" />
                     </StackPanel>
                     <TextBlock Margin="0,8,0,0" Style="{StaticResource Hint}" Text="{Binding CpuWattsText}" />

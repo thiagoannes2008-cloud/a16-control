@@ -1,5 +1,19 @@
 # Cambios
 
+## 2.3.0
+
+- **Paleta de colores**:
+  - Color de acento a elegir en Ajustes: el de Windows u ocho sacados del logo (cian por defecto).
+  - Cada modo de rendimiento tiene su color (Silencioso verde, Equilibrado azul, Gaming violeta, Turbo naranja, Personalizado rosa) en las tarjetas, la bandeja y el aviso en pantalla.
+  - Temperaturas y batería con color de estado (verde, ámbar, rojo) y una barra de nivel; la de la batería marca el límite de carga.
+- **Actualizaciones**: la app mira una vez al día si hay versión nueva en GitHub y se actualiza con un clic (descarga, se instala y se vuelve a abrir sola). Se puede desactivar en Ajustes.
+- **Batería**: cuánto falta para llegar al límite de carga, gráfica de consumo y tarjetas más claras.
+- **Teclado**: control de intensidad del color (de blanco a color puro), colores recientes y paleta ampliada.
+- El aviso en pantalla muestra un icono con el color del modo y entra con una animación suave.
+- Las gráficas y la curva de ventiladores se leen bien también en tema claro.
+- La ventana se vuelve a abrir con el mismo tamaño y en el mismo sitio.
+- «Acerca de» con el logo y enlaces a GitHub.
+
 ## 2.2.0
 
 - **Logo nuevo**: un ventilador metálico con anillo RGB, renderizado en Blender (`tools/logo`). Se ve en el `.exe`, en la barra de título y en el README.

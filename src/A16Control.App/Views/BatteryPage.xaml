@@ -7,39 +7,42 @@
     <Border Style="{StaticResource PageRoot}">
         <StackPanel>
             <TextBlock Style="{StaticResource PageTitle}" Text="Batería" />
+            <TextBlock Style="{StaticResource Hint}" Text="{Binding PowerText}" />
 
             <UniformGrid Columns="3" Margin="0,16,0,0">
-                <ui:Card Margin="0,0,8,0" Padding="16">
+                <ui:Card Margin="0,0,8,0" Padding="16" VerticalAlignment="Stretch" VerticalContentAlignment="Top">
                     <StackPanel>
-                        <TextBlock Text="Carga" Style="{StaticResource Hint}" />
-                        <TextBlock Text="{Binding BatteryText}" FontSize="30" FontWeight="SemiBold" />
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="BatteryCharge24" Foreground="{Binding BatteryBrush}" />
+                            <TextBlock Text="Carga" Margin="8,0,0,0" Style="{StaticResource Hint}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding BatteryText}" FontSize="30" FontWeight="SemiBold" Margin="0,6,0,0" />
+                        <c:LevelBar Value="{Binding BatteryPercent}" Fill="{Binding BatteryBrush}" Marker="{Binding ChargeLimitMarker}" Margin="0,4,0,8" />
                         <TextBlock Text="{Binding WattsText}" Style="{StaticResource Hint}" />
-                        <TextBlock Text="{Binding TimeLeftText}" Style="{StaticResource Hint}" />
+                        <TextBlock Text="{Binding TimeLeftText}" Style="{StaticResource Hint}" Visibility="{Binding TimeLeftText, Converter={StaticResource HasTextVis}}" />
+                        <TextBlock Text="{Binding ChargeTargetText}" Style="{StaticResource Hint}" Visibility="{Binding ChargeTargetText, Converter={StaticResource HasTextVis}}" />
                     </StackPanel>
                 </ui:Card>
-                <ui:Card Margin="4,0,4,0" Padding="16">
+                <ui:Card Margin="4,0,4,0" Padding="16" VerticalAlignment="Stretch" VerticalContentAlignment="Top">
                     <StackPanel>
-                        <TextBlock Text="Salud" Style="{StaticResource Hint}" />
-                        <TextBlock Text="{Binding HealthText}" FontSize="30" FontWeight="SemiBold" />
-                        <Grid Height="6" Margin="0,6,0,4" x:Name="HealthBar">
-                            <Border CornerRadius="3" Background="{DynamicResource SubtleFillColorSecondaryBrush}" />
-                            <Border CornerRadius="3" HorizontalAlignment="Left" Background="#FF00D27A">
-                                <Border.Width>
-                                    <MultiBinding Converter="{StaticResource PercentToWidth}">
-                                        <Binding Path="HealthPercent" />
-                                        <Binding ElementName="HealthBar" Path="ActualWidth" />
-                                    </MultiBinding>
-                                </Border.Width>
-                            </Border>
-                        </Grid>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="HeartPulse24" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                            <TextBlock Text="Salud" Margin="8,0,0,0" Style="{StaticResource Hint}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding HealthText}" FontSize="30" FontWeight="SemiBold" Margin="0,6,0,0" />
+                        <c:LevelBar Value="{Binding HealthPercent}" Fill="#FF2ECC8F" Margin="0,4,0,8" />
                         <TextBlock Text="{Binding CapacityText}" Style="{StaticResource Hint}" />
+                        <TextBlock Text="Capacidad real frente a la de fábrica" Style="{StaticResource Hint}" />
                     </StackPanel>
                 </ui:Card>
-                <ui:Card Margin="8,0,0,0" Padding="16">
+                <ui:Card Margin="8,0,0,0" Padding="16" VerticalAlignment="Stretch" VerticalContentAlignment="Top">
                     <StackPanel>
-                        <TextBlock Text="Ciclos de carga" Style="{StaticResource Hint}" />
-                        <TextBlock Text="{Binding CyclesText}" FontSize="30" FontWeight="SemiBold" />
-                        <TextBlock Text="Una batería de portátil suele aguantar entre 500 y 1000 ciclos" Style="{StaticResource Hint}" />
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="ArrowRepeatAll24" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                            <TextBlock Text="Ciclos de carga" Margin="8,0,0,0" Style="{StaticResource Hint}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding CyclesText}" FontSize="30" FontWeight="SemiBold" Margin="0,6,0,0" />
+                        <TextBlock Margin="0,10,0,0" Text="Una batería de portátil suele aguantar entre 500 y 1000 ciclos" Style="{StaticResource Hint}" />
                     </StackPanel>
                 </ui:Card>
             </UniformGrid>
@@ -48,6 +51,14 @@
             <ItemsControl ItemsSource="{Binding ChargeOptions}" ItemTemplate="{StaticResource PillOption}" ItemsPanel="{StaticResource WrapPanelTemplate}" />
             <TextBlock Style="{StaticResource Hint}"
                        Text="Si casi siempre lo tienes enchufado, cargar hasta el 80 % alarga mucho la vida de la batería. Antes de un viaje, ponlo al 100 %. Lo aplica la propia BIOS, así que funciona aunque cierres la app." />
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Consumo" />
+            <ui:Card Padding="16">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Hint}" Text="Vatios que entran (cargando) o salen (con batería), últimos 5 minutos" />
+                    <c:SparkChart Height="140" Margin="0,10,0,0" Values="{Binding WattsHistory}" Unit=" W" Minimum="0" Stroke="#FF2ECC8F" />
+                </StackPanel>
+            </ui:Card>
         </StackPanel>
     </Border>
 </Page>

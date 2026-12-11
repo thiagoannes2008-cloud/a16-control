@@ -12,6 +12,25 @@
             <ui:InfoBar Margin="0,16,0,0" Title="Sin acceso a la BIOS" Message="{Binding StatusMessage}" Severity="Error" IsClosable="False"
                         IsOpen="{Binding StatusMessage, Converter={StaticResource HasText}}" />
 
+            <!-- Versión nueva -->
+            <Border Margin="0,16,0,0" Padding="16,12" CornerRadius="8" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" BorderThickness="1"
+                    Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <ui:Button Content="Novedades" Appearance="Transparent" Command="{Binding OpenReleasePageCommand}" />
+                        <ui:Button Margin="8,0,0,0" Content="{Binding UpdateButtonText}" Appearance="Primary" Icon="{ui:SymbolIcon ArrowDownload24}"
+                                   Command="{Binding InstallUpdateCommand}" IsEnabled="{Binding UpdateBusy, Converter={StaticResource InverseBool}}" />
+                    </StackPanel>
+                    <ui:SymbolIcon Symbol="ArrowSync24" FontSize="22" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding UpdateTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Se descarga de GitHub, se instala sola y la app se vuelve a abrir. Tus ajustes se quedan." />
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding UpdateStatus}" Visibility="{Binding UpdateBusy, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
             <Border Margin="0,16,0,0" Padding="16,12" CornerRadius="8" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource SystemFillColorCautionBrush}" BorderThickness="1"
                     Visibility="{Binding GccRunning, Converter={StaticResource BoolToVis}}">
@@ -27,45 +46,50 @@
 
             <!-- Sensores -->
             <UniformGrid Columns="4" Margin="0,16,0,0">
-                <ui:Card Margin="0,0,8,0" Padding="16">
+                <ui:Card Margin="0,0,8,0" Padding="16" VerticalAlignment="Stretch" VerticalContentAlignment="Top">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon Symbol="Temperature24" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                            <ui:SymbolIcon Symbol="Temperature24" Foreground="{Binding CpuTempBrush}" />
                             <TextBlock Text="CPU" Margin="8,0,0,0" Style="{StaticResource Hint}" VerticalAlignment="Center" />
                         </StackPanel>
                         <TextBlock Text="{Binding CpuTempText}" FontSize="28" FontWeight="SemiBold" Margin="0,8,0,0" />
-                        <TextBlock Text="{Binding ActiveModeText, StringFormat=Modo {0}}" Style="{StaticResource Hint}" />
+                        <c:LevelBar Value="{Binding CpuTempValue}" Fill="{Binding CpuTempBrush}" Height="4" Margin="0,2,0,8" />
+                        <TextBlock Text="{Binding ActiveModeText, StringFormat=Modo {0}}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </ui:Card>
-                <ui:Card Margin="4,0,4,0" Padding="16">
+                <ui:Card Margin="4,0,4,0" Padding="16" VerticalAlignment="Stretch" VerticalContentAlignment="Top">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon Symbol="DeveloperBoard24" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                            <ui:SymbolIcon Symbol="DeveloperBoard24" Foreground="{Binding GpuTempBrush}" />
                             <TextBlock Text="Gráfica NVIDIA" Margin="8,0,0,0" Style="{StaticResource Hint}" VerticalAlignment="Center" />
                         </StackPanel>
                         <TextBlock Text="{Binding GpuTempText}" FontSize="28" FontWeight="SemiBold" Margin="0,8,0,0" />
+                        <c:LevelBar Value="{Binding GpuTempValue}" Fill="{Binding GpuTempBrush}" Height="4" Margin="0,2,0,8" />
                         <TextBlock Text="{Binding GpuStateText}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </ui:Card>
-                <ui:Card Margin="4,0,4,0" Padding="16">
+                <ui:Card Margin="4,0,4,0" Padding="16" VerticalAlignment="Stretch" VerticalContentAlignment="Top">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="WeatherSqualls24" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                             <TextBlock Text="Ventiladores" Margin="8,0,0,0" Style="{StaticResource Hint}" VerticalAlignment="Center" />
                         </StackPanel>
                         <TextBlock Text="{Binding FansText}" FontSize="28" FontWeight="SemiBold" Margin="0,8,0,0" />
+                        <Border Height="4" Margin="0,2,0,8" />
                         <TextBlock Text="CPU · GPU (rpm)" Style="{StaticResource Hint}" />
                     </StackPanel>
                 </ui:Card>
-                <ui:Card Margin="8,0,0,0" Padding="16">
+                <ui:Card Margin="8,0,0,0" Padding="16" VerticalAlignment="Stretch" VerticalContentAlignment="Top">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon Symbol="BatteryCharge24" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                            <ui:SymbolIcon Symbol="BatteryCharge24" Foreground="{Binding BatteryBrush}" />
                             <TextBlock Text="Batería" Margin="8,0,0,0" Style="{StaticResource Hint}" VerticalAlignment="Center" />
                         </StackPanel>
                         <TextBlock Text="{Binding BatteryText}" FontSize="28" FontWeight="SemiBold" Margin="0,8,0,0" />
-                        <TextBlock Text="{Binding WattsText}" Style="{StaticResource Hint}" />
+                        <c:LevelBar Value="{Binding BatteryPercent}" Fill="{Binding BatteryBrush}" Marker="{Binding ChargeLimitMarker}" Height="4" Margin="0,2,0,8" />
+                        <TextBlock Text="{Binding WattsText}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding TimeLeftText}" Style="{StaticResource Hint}" Visibility="{Binding TimeLeftText, Converter={StaticResource HasTextVis}}" />
+                        <TextBlock Text="{Binding ChargeTargetText}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" Visibility="{Binding ChargeTargetText, Converter={StaticResource HasTextVis}}" />
                     </StackPanel>
                 </ui:Card>
             </UniformGrid>
@@ -145,7 +169,7 @@
                     <StackPanel>
                         <TextBlock Text="Consumo de la batería" FontWeight="SemiBold" />
                         <TextBlock Style="{StaticResource Hint}" Text="Vatios que entran o salen, últimos 5 minutos" />
-                        <c:SparkChart Height="120" Margin="0,10,0,0" Values="{Binding WattsHistory}" Unit=" W" Minimum="0" Stroke="#FF00D27A" />
+                        <c:SparkChart Height="120" Margin="0,10,0,0" Values="{Binding WattsHistory}" Unit=" W" Minimum="0" Stroke="#FF2ECC8F" />
                     </StackPanel>
                 </ui:Card>
             </Grid>

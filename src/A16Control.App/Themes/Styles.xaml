@@ -62,8 +62,11 @@
         <Button Style="{StaticResource SelectButton}" Command="{Binding SelectCommand}" Margin="0,0,8,8" MinHeight="118"
                 AutomationProperties.Name="{Binding Title}" ToolTip="{Binding Subtitle}">
             <StackPanel>
-                <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="24" HorizontalAlignment="Left" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,2" />
+                <Grid Width="40" Height="40" HorizontalAlignment="Left">
+                    <Border CornerRadius="10" Background="{Binding Accent}" Opacity="0.18" />
+                    <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="22" Foreground="{Binding Accent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,2" />
                 <TextBlock Text="{Binding Subtitle}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 <TextBlock Text="{Binding Detail}" FontSize="11.5" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
             </StackPanel>
@@ -75,7 +78,7 @@
         <Button Style="{StaticResource SelectButton}" Command="{Binding SelectCommand}" Margin="0,0,6,6" Padding="8,10"
                 AutomationProperties.Name="{Binding Title}" ToolTip="{Binding Subtitle}">
             <StackPanel HorizontalAlignment="Center">
-                <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="20" HorizontalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="20" HorizontalAlignment="Center" Foreground="{Binding Accent}" />
                 <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0" />
             </StackPanel>
         </Button>
@@ -85,7 +88,7 @@
     <DataTemplate x:Key="ModeIconPill">
         <Button Style="{StaticResource SelectButton}" Command="{Binding SelectCommand}" Margin="0,0,6,6" Padding="6,10"
                 AutomationProperties.Name="{Binding Title}" ToolTip="{Binding Title}">
-            <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="22" HorizontalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+            <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="22" HorizontalAlignment="Center" Foreground="{Binding Accent}" />
         </Button>
     </DataTemplate>
 
@@ -138,7 +141,7 @@
     <!-- Muestra de color -->
     <DataTemplate x:Key="Swatch">
         <Button Command="{Binding PickCommand}" Width="34" Height="34" Margin="0,0,8,8" Cursor="Hand"
-                AutomationProperties.Name="{Binding Hex}" ToolTip="{Binding Hex}" FocusVisualStyle="{x:Null}">
+                AutomationProperties.Name="{Binding Name}" ToolTip="{Binding Name}" FocusVisualStyle="{x:Null}">
             <Button.Template>
                 <ControlTemplate TargetType="Button">
                     <Grid>
